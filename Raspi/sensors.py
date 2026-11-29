@@ -682,10 +682,16 @@ def initialize_and_validate_sensors(expected_state):
 # ============================================================
 
 def shutdown_sensors():
-    """Cierra el botón de confirmación y el bus I2C."""
+    """Cierra el botón y el bus I2C, dejando el módulo listo para otra partida."""
+
+    global button, i2c, mcps
 
     if button is not None:
         button.close()
+        button = None
 
     if i2c is not None:
         i2c.close()
+        i2c = None
+
+    mcps = []

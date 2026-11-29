@@ -1,9 +1,16 @@
 import tkinter as tk
 from tkinter import messagebox
 import subprocess
+import queue
+import sys
+from pathlib import Path
+
+# Allow imports from the Raspi project root.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from home_screen import HomeScreen
 from calibration import CalibrationScreen
+from game_session import GameSession
 
 # =========================================================
 # ONYX-Pro GUI
@@ -42,6 +49,13 @@ class OnyxApp:
 
         self.selected_color = None
         self.current_screen = None
+        self.session_events = queue.Queue()
+        self.game_session = GameSession(
+            on_status=lambda value: self.session_events.put(("status", value)),
+            on_turn=lambda value: self.session_events.put(("turn", value)),
+            on_finished=lambda value: self.session_events.put(("finished", value)),
+            on_error=lambda value: self.session_events.put(("error", value)),
+        )
 
         # Main screen container
         self.container = tk.Frame(root, bg=BG)
@@ -76,8 +90,9 @@ class OnyxApp:
         )
         self.status_detail.pack(side="right")
 
-        # Start at Home
+        # Start at Home and poll worker-thread events on the Tkinter thread.
         self.show_home()
+        self.root.after(100, self.process_session_events)
 
     # -----------------------------------------------------
     # SCREEN MANAGEMENT
@@ -220,7 +235,7 @@ class OnyxApp:
         self.create_action_button(
             self.container,
             "START GAME",
-            self.start_game_placeholder,
+            self.start_game,
             BLUE,
         )
 
@@ -251,13 +266,255 @@ class OnyxApp:
             fg=MUTED,
         ).pack(side="left")
 
-    def start_game_placeholder(self):
+    def start_game(self):
 
-        messagebox.showinfo(
-            "ONYX-Pro",
-            "Game initialization is not connected yet.\\n"
-            "No motors or robot movements have been activated.",
+        if self.selected_color not in ("WHITE", "BLACK"):
+            messagebox.showerror("ONYX-Pro", "Please select a player color first.")
+            return
+
+        started = self.game_session.start(self.selected_color)
+
+        if not started:
+            messagebox.showwarning(
+                "ONYX-Pro",
+                "A game session is already running.",
+            )
+            return
+
+        self.show_session_progress(
+            "INITIALIZING SYSTEM",
+            "Connecting to ONYX hardware...",
         )
+        self.set_status("BUSY", "INITIALIZING ROBOT")
+
+    # -----------------------------------------------------
+    # GAME SESSION UI
+    # -----------------------------------------------------
+
+    def process_session_events(self):
+
+        try:
+            while True:
+                event, value = self.session_events.get_nowait()
+
+                if event == "status":
+                    self.handle_session_status(value)
+
+                elif event == "turn":
+                    self.show_turn_screen(value)
+
+                elif event == "finished":
+                    self.show_finished_screen(value)
+
+                elif event == "error":
+                    self.show_error_screen(value)
+
+        except queue.Empty:
+            pass
+
+        if self.root.winfo_exists():
+            self.root.after(100, self.process_session_events)
+
+    def handle_session_status(self, status):
+
+        if status == "INITIALIZING SYSTEM":
+            self.show_session_progress(
+                status,
+                "Connecting to ONYX hardware...",
+            )
+            self.set_status("BUSY", "INITIALIZING SYSTEM")
+
+        elif status == "HOMING IN PROGRESS":
+            self.show_session_progress(
+                status,
+                "Finding robot reference position...",
+            )
+            self.set_status("BUSY", "ROBOT HOMING")
+
+        elif status == "CHECKING CHESSBOARD":
+            self.show_session_progress(
+                status,
+                "Checking all chess pieces and sensor positions...",
+            )
+            self.set_status("BUSY", "VALIDATING CHESSBOARD")
+
+        elif status == "GAME IN PROGRESS":
+            self.set_status("READY", "GAME IN PROGRESS")
+
+        elif status == "SHUTDOWN REQUESTED":
+            self.set_status("WARNING", "SHUTDOWN REQUESTED")
+
+    def show_session_progress(self, title, description):
+
+        self.clear_screen()
+        self.current_screen = "session_progress"
+
+        self.create_header(title, lambda: None)
+
+        tk.Label(
+            self.container,
+            text="",
+            font=("Arial", 10),
+            bg=BG,
+            fg=MUTED,
+        ).pack(pady=(28, 5))
+
+        tk.Label(
+            self.container,
+            text="◉",
+            font=("Arial", 42, "bold"),
+            bg=BG,
+            fg=BLUE,
+        ).pack(pady=(8, 12))
+
+        tk.Label(
+            self.container,
+            text=title,
+            font=("Arial", 22, "bold"),
+            bg=BG,
+            fg=TEXT,
+        ).pack(pady=(0, 10))
+
+        tk.Label(
+            self.container,
+            text=description,
+            font=("Arial", 11),
+            bg=BG,
+            fg=MUTED,
+        ).pack()
+
+        tk.Label(
+            self.container,
+            text="PLEASE WAIT",
+            font=("Arial", 9, "bold"),
+            bg=BG,
+            fg=BLUE,
+        ).pack(pady=(22, 0))
+
+    def show_turn_screen(self, turn):
+
+        self.clear_screen()
+        self.current_screen = "turn"
+
+        self.create_header("GAME IN PROGRESS", lambda: None)
+
+        is_human = turn == "YOUR TURN"
+        accent = GREEN if is_human else BLUE
+        symbol = "♔" if is_human else "♚"
+
+        tk.Label(
+            self.container,
+            text=symbol,
+            font=("Arial", 58, "bold"),
+            bg=BG,
+            fg=accent,
+        ).pack(pady=(28, 4))
+
+        tk.Label(
+            self.container,
+            text=turn,
+            font=("Arial", 27, "bold"),
+            bg=BG,
+            fg=accent,
+        ).pack(pady=(0, 12))
+
+        detail = (
+            "Move your pieces and press the physical button to confirm."
+            if is_human
+            else "ONYX is calculating and executing its move."
+        )
+
+        tk.Label(
+            self.container,
+            text=detail,
+            font=("Arial", 10),
+            bg=BG,
+            fg=MUTED,
+        ).pack()
+
+        self.set_status("READY", "GAME IN PROGRESS")
+
+    def show_finished_screen(self, result):
+
+        self.clear_screen()
+        self.current_screen = "game_finished"
+
+        self.create_header("GAME OVER", self.show_home)
+
+        tk.Label(
+            self.container,
+            text="♟",
+            font=("Arial", 54, "bold"),
+            bg=BG,
+            fg=GREEN,
+        ).pack(pady=(28, 8))
+
+        tk.Label(
+            self.container,
+            text="GAME FINISHED",
+            font=("Arial", 23, "bold"),
+            bg=BG,
+            fg=TEXT,
+        ).pack(pady=(0, 10))
+
+        tk.Label(
+            self.container,
+            text=f"Result: {result}",
+            font=("Arial", 12),
+            bg=BG,
+            fg=MUTED,
+        ).pack()
+
+        self.create_action_button(
+            self.container,
+            "BACK TO HOME",
+            self.show_home,
+            PANEL_LIGHT,
+        )
+
+        self.set_status("IDLE", "GAME FINISHED")
+
+    def show_error_screen(self, error):
+
+        self.clear_screen()
+        self.current_screen = "session_error"
+
+        self.create_header("SYSTEM ERROR", self.show_home)
+
+        tk.Label(
+            self.container,
+            text="!",
+            font=("Arial", 48, "bold"),
+            bg=BG,
+            fg=RED,
+        ).pack(pady=(28, 8))
+
+        tk.Label(
+            self.container,
+            text="GAME INITIALIZATION FAILED",
+            font=("Arial", 18, "bold"),
+            bg=BG,
+            fg=TEXT,
+        ).pack(pady=(0, 10))
+
+        tk.Label(
+            self.container,
+            text=str(error),
+            font=("Arial", 9),
+            bg=BG,
+            fg=MUTED,
+            wraplength=650,
+            justify="center",
+        ).pack(padx=40)
+
+        self.create_action_button(
+            self.container,
+            "BACK TO HOME",
+            self.show_home,
+            PANEL_LIGHT,
+        )
+
+        self.set_status("ERROR", "CHECK SYSTEM")
 
     # -----------------------------------------------------
     # GENERIC PAGE

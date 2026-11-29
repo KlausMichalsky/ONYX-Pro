@@ -155,12 +155,17 @@ def run_game_loop(
     confirmed_state,
     change_history,
     maintenance_mode=False,
+    turn_callback=None,
 ):
     """Coordina los turnos hasta que termina la partida."""
     maintenance_console = (
         MaintenanceConsole() if maintenance_mode else None
     )
     while True:
+
+        # Informar a la GUI quién debe mover antes de cada turno.
+        if turn_callback is not None:
+            turn_callback("YOUR TURN" if human_turn else "ONYX'S TURN")
 
         if human_turn:
             confirmed_state = run_human_turn(
