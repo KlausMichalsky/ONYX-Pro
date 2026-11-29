@@ -186,6 +186,38 @@ void processCommand(const String &cmdStr) {
     }
 
     // ---------------------------------------------------------------
+    // CONSULTAR CALIBRACIÓN DEL EJE Z
+    // ---------------------------------------------------------------
+
+    if (trimmedCmd == "GET_Z_STEPS") {
+        COMM.print("Z_STEPS=");
+        COMM.println(Z_STEPS_DOWN);
+        return;
+    }
+
+    // ---------------------------------------------------------------
+    // CONFIGURACIÓN DINÁMICA DEL EJE Z
+    // ---------------------------------------------------------------
+
+    if (trimmedCmd.startsWith("SET_Z_STEPS")) {
+        long newZSteps = 0;
+        int consumed = 0;
+        int parsed = sscanf(trimmedCmd.c_str(), "SET_Z_STEPS %ld %n", &newZSteps, &consumed);
+
+        if (parsed != 1 || consumed == 0 ||
+            trimmedCmd.substring(consumed).length() != 0 ||
+            newZSteps < 3000 || newZSteps > 3600) {
+            COMM.println("ERROR Z_STEPS RANGE_OR_FORMAT");
+            return;
+        }
+
+        Z_STEPS_DOWN = newZSteps;
+        COMM.print("Z_STEPS OK ");
+        COMM.println(Z_STEPS_DOWN);
+        return;
+    }
+
+    // ---------------------------------------------------------------
 
     Command cmd = parseCommand(trimmedCmd);
 

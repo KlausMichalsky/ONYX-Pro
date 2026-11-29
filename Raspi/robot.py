@@ -16,6 +16,9 @@ import glob  # glob es un módulo de Python que permite buscar archivos
 
 # o rutas que coincidan con un patrón. Es decir, para encontrar automáticamente el puerto donde Linux detectó el RP2040.
 import time
+import json
+import os
+from pathlib import Path
 import serial
 
 from config import BAUDRATE, SERIAL_TIMEOUT
@@ -26,6 +29,65 @@ from config import BAUDRATE, SERIAL_TIMEOUT
 
 SERIAL_PORT = None
 ser = None
+
+# Stored locally on the Raspberry Pi, outside Git version control.
+CALIBRATION_FILE = Path(__file__).resolve().parent / "calibration.json"
+Z_STEPS_MIN = 3000
+Z_STEPS_MAX = 3600
+Z_STEPS_DEFAULT = 3300
+
+
+def load_calibration():
+    """Load persistent calibration. Return None when no file exists."""
+    if not CALIBRATION_FILE.exists():
+        return None
+
+    try:
+        data = json.loads(CALIBRATION_FILE.read_text(encoding="utf-8"))
+        x = float(data["offset_x"])
+        y = float(data["offset_y"])
+        z = int(data["z_steps_down"])
+    except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"Calibration file is invalid: {error}") from error
+
+    if not (-145.0 <= x <= -135.0 and 116.0 <= y <= 126.0):
+        raise RuntimeError("Stored XY calibration is outside the permitted range.")
+    if not (Z_STEPS_MIN <= z <= Z_STEPS_MAX):
+        raise RuntimeError("Stored Z calibration is outside the permitted range.")
+
+    return {"offset_x": x, "offset_y": y, "z_steps_down": z}
+
+
+def save_calibration(offset_x, offset_y, z_steps_down):
+    """Atomically save all three confirmed calibration values on the Pi."""
+    data = {
+        "offset_x": round(float(offset_x), 2),
+        "offset_y": round(float(offset_y), 2),
+        "z_steps_down": int(z_steps_down),
+    }
+    if not (-145.0 <= data["offset_x"] <= -135.0):
+        raise ValueError("OFFSET X is outside the permitted range.")
+    if not (116.0 <= data["offset_y"] <= 126.0):
+        raise ValueError("OFFSET Y is outside the permitted range.")
+    if not (Z_STEPS_MIN <= data["z_steps_down"] <= Z_STEPS_MAX):
+        raise ValueError("Z STEPS DOWN is outside the permitted range.")
+
+    CALIBRATION_FILE.parent.mkdir(parents=True, exist_ok=True)
+    temporary = CALIBRATION_FILE.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(data, indent=4) + "\n", encoding="utf-8")
+    os.replace(temporary, CALIBRATION_FILE)
+
+
+def apply_saved_calibration():
+    """Apply stored values to the RP2040 immediately after serial connection."""
+    data = load_calibration()
+    if data is None:
+        print("No saved calibration found; RP2040 factory defaults remain active.")
+        return
+
+    set_offsets(data["offset_x"], data["offset_y"])
+    set_z_steps(data["z_steps_down"])
+    print("Saved XY/Z calibration applied to RP2040.")
 
 
 def check_shutdown_request():
@@ -61,6 +123,7 @@ def initialize_serial():
     )
 
     time.sleep(2)
+    apply_saved_calibration()
 
 
 # =========================
@@ -184,6 +247,43 @@ def set_offsets(offset_x, offset_y):
             raise RuntimeError(line)
 
     raise TimeoutError("El RP2040 no confirmó SET_OFFSETS")
+
+
+def get_z_steps():
+    """Read the active Z down-step value from the RP2040."""
+    send_to_robot("GET_Z_STEPS")
+    ser.flush()
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        line = read_robot_line()
+        if line.startswith("Z_STEPS="):
+            try:
+                value = int(line.split("=", 1)[1])
+            except ValueError as error:
+                raise RuntimeError("Invalid Z steps response") from error
+            if not Z_STEPS_MIN <= value <= Z_STEPS_MAX:
+                raise RuntimeError(f"RP2040 returned Z steps outside range: {value}")
+            return value
+        if line.startswith("ERROR"):
+            raise RuntimeError(line)
+    raise TimeoutError("RP2040 did not respond to GET_Z_STEPS")
+
+
+def set_z_steps(value):
+    """Set the active Z down-step value on the RP2040."""
+    value = int(value)
+    if not Z_STEPS_MIN <= value <= Z_STEPS_MAX:
+        raise ValueError("Z STEPS DOWN is outside the permitted range.")
+    send_to_robot(f"SET_Z_STEPS {value}")
+    ser.flush()
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        line = read_robot_line()
+        if line.startswith("Z_STEPS OK"):
+            return True
+        if line.startswith("ERROR"):
+            raise RuntimeError(line)
+    raise TimeoutError("RP2040 did not confirm SET_Z_STEPS")
 
 
 # =========================

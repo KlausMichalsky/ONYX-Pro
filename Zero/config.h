@@ -77,8 +77,8 @@ constexpr float Z_GAME_ACCELERATION = 80000.0f; // Aceleración durante el juego
 // 150.000	    7.036 pasos/s
 // 200.000	    8.124 pasos/s
 
-#define Z_STEPS_DOWN 3300 // Cantidad de pasos desde el sensor
-                          // hasta el punto más bajo -> posición de agarre
+constexpr long DEFAULT_Z_STEPS_DOWN = 3300; // Valor de fábrica
+inline long Z_STEPS_DOWN = DEFAULT_Z_STEPS_DOWN; // Valor activo, modificable por USB Serial
 
 // #define Z_HOME_OFFSET 8000 / 4
 // #define Z_TRAVEL_POS (-Z_HOME_OFFSET)

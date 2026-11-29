@@ -5,3 +5,6 @@ __pycache__/
 # Virtual environments
 venv/
 .venv/
+
+# ONYX-Pro calibration data
+Raspi/calibration.json
