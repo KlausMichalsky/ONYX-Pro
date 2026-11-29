@@ -173,41 +173,90 @@ class OnyxApp:
     def select_color(self, color):
 
         self.selected_color = color
+        self.show_game_ready()
 
-        # UI test only.
-        # No serial communication or homing here yet.
+    def show_game_ready(self):
 
         self.clear_screen()
-        self.current_screen = "game_preview"
+        self.current_screen = "game_ready"
 
-        self.create_header("GAME SETUP", self.show_color_selection)
-
-        tk.Label(
-            self.container,
-            text=f"{color} SELECTED",
-            font=("Arial", 24, "bold"),
-            bg=BG,
-            fg=TEXT,
-        ).pack(pady=(55, 12))
+        self.create_header("GAME READY", self.show_color_selection)
 
         tk.Label(
             self.container,
-            text="Game initialization will be integrated next.",
-            font=("Arial", 11),
+            text="YOUR OPPONENT IS WAITING",
+            font=("Arial", 10, "bold"),
             bg=BG,
             fg=MUTED,
-        ).pack()
+        ).pack(pady=(14, 12))
+
+        color_panel = tk.Frame(
+            self.container,
+            bg=PANEL,
+            highlightthickness=1,
+            highlightbackground=BORDER,
+        )
+        color_panel.pack(padx=220, fill="x", pady=(0, 14))
+
+        tk.Label(
+            color_panel,
+            text="YOU PLAY AS",
+            font=("Arial", 9, "bold"),
+            bg=PANEL,
+            fg=MUTED,
+        ).pack(pady=(8, 1))
+
+        symbol = "♔" if self.selected_color == "WHITE" else "♚"
+        color_fg = "#E8EDF5" if self.selected_color == "WHITE" else "#38C98A"
+
+        tk.Label(
+            color_panel,
+            text=f"{symbol}  {self.selected_color}",
+            font=("Arial", 21, "bold"),
+            bg=PANEL,
+            fg=color_fg,
+        ).pack(pady=(0, 8))
+
+        self.create_action_button(
+            self.container,
+            "START GAME",
+            self.start_game_placeholder,
+            BLUE,
+        )
 
         tk.Label(
             self.container,
-            text="No motors or robot movements are activated.",
+            text="PRESS TO BEGIN",
+            font=("Arial", 9, "bold"),
+            bg=BG,
+            fg=MUTED,
+        ).pack(pady=(0, 9))
+
+        info_row = tk.Frame(self.container, bg=BG)
+        info_row.pack()
+
+        tk.Label(
+            info_row,
+            text="ⓘ",
+            font=("Arial", 11, "bold"),
+            bg=BG,
+            fg=BLUE,
+        ).pack(side="left", padx=(0, 7))
+
+        tk.Label(
+            info_row,
+            text="Make sure all chess pieces are in their starting positions",
             font=("Arial", 9),
             bg=BG,
-            fg=YELLOW,
-        ).pack(pady=12)
+            fg=MUTED,
+        ).pack(side="left")
 
-        self.create_action_button(
-            self.container, "BACK", self.show_color_selection, PANEL_LIGHT
+    def start_game_placeholder(self):
+
+        messagebox.showinfo(
+            "ONYX-Pro",
+            "Game initialization is not connected yet.\\n"
+            "No motors or robot movements have been activated.",
         )
 
     # -----------------------------------------------------
