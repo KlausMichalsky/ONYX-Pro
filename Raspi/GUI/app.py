@@ -614,7 +614,7 @@ class OnyxApp:
 
         dialog = tk.Toplevel(self.root)
         dialog.title("ONYX-Pro Power")
-        dialog.geometry("310x190")
+        dialog.geometry("340x225")
         dialog.resizable(False, False)
         dialog.configure(bg=PANEL)
         dialog.transient(self.root)
@@ -647,12 +647,16 @@ class OnyxApp:
         tk.Button(
             dialog,
             text="CANCEL",
-            font=("Arial", 9, "bold"),
-            bg=PANEL,
-            fg=MUTED,
+            font=("Arial", 11, "bold"),
+            bg=PANEL_LIGHT,
+            fg=TEXT,
+            activebackground=BLUE_HOVER,
+            activeforeground="white",
             relief="flat",
+            bd=0,
+            cursor="hand2",
             command=dialog.destroy,
-        ).pack(pady=5)
+        ).pack(fill="x", padx=75, pady=(10, 12), ipady=8)
 
     def confirm_power(self, dialog, action):
 
