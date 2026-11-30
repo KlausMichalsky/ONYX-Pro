@@ -295,8 +295,6 @@ def wait_done():
 
     while True:
 
-        check_shutdown_request()
-
         line = read_robot_line()
 
         if line and "DONE" in line:
@@ -315,8 +313,6 @@ def do_homing():
 
     while True:
 
-        check_shutdown_request()
-
         line = read_robot_line()
 
         if line and "DONE" in line:
@@ -332,8 +328,6 @@ def do_homing():
 def wait_any(*expected):
 
     while True:
-
-        check_shutdown_request()
 
         line = read_robot_line()
 

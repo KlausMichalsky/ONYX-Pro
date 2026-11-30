@@ -50,11 +50,13 @@ class OnyxApp:
         self.selected_color = None
         self.current_screen = None
         self.session_events = queue.Queue()
+        self.power_action_pending = False
         self.game_session = GameSession(
             on_status=lambda value: self.session_events.put(("status", value)),
             on_turn=lambda value: self.session_events.put(("turn", value)),
             on_finished=lambda value: self.session_events.put(("finished", value)),
             on_error=lambda value: self.session_events.put(("error", value)),
+            on_power_ready=lambda value: self.session_events.put(("power_ready", value)),
         )
 
         # Main screen container
@@ -308,6 +310,9 @@ class OnyxApp:
 
                 elif event == "error":
                     self.show_error_screen(value)
+
+                elif event == "power_ready":
+                    self.wait_for_session_exit(value)
 
         except queue.Empty:
             pass
@@ -654,22 +659,50 @@ class OnyxApp:
         dialog.grab_release()
         dialog.destroy()
 
+        if self.power_action_pending:
+            return
+
         label = "shut down" if action == "shutdown" else "restart"
 
-        if messagebox.askyesno(
+        if not messagebox.askyesno(
             "ONYX-Pro", f"Are you sure you want to {label} ONYX-Pro?"
         ):
+            return
 
-            command = (
-                ["sudo", "/usr/sbin/shutdown", "-h", "now"]
-                if action == "shutdown"
-                else ["sudo", "/usr/sbin/shutdown", "-r", "now"]
+        # Si hay una sesión activa, solicitar una parada coordinada.
+        # El worker espera a que termine el movimiento/captura en curso.
+        if self.game_session.request_power_action(action):
+            self.power_action_pending = True
+            self.show_session_progress(
+                "SAFE SHUTDOWN" if action == "shutdown" else "SAFE RESTART",
+                "Finishing the current robot action and securing the chess piece...",
             )
+            self.set_status("WARNING", "WAITING FOR SAFE ROBOT POSITION")
+            return
 
-            try:
-                subprocess.Popen(command)
-            except Exception as error:
-                messagebox.showerror("Power error", str(error))
+        # En HOME o sin una sesión activa, no hay una acción de juego que esperar.
+        self.execute_power_action(action)
+
+    def wait_for_session_exit(self, action):
+        """Espera a que el hilo termine también su limpieza de hardware."""
+        if self.game_session.is_running():
+            self.root.after(100, lambda: self.wait_for_session_exit(action))
+            return
+
+        self.execute_power_action(action)
+
+    def execute_power_action(self, action):
+        command = (
+            ["sudo", "/usr/sbin/shutdown", "-h", "now"]
+            if action == "shutdown"
+            else ["sudo", "/usr/sbin/shutdown", "-r", "now"]
+        )
+
+        try:
+            subprocess.Popen(command)
+        except Exception as error:
+            self.power_action_pending = False
+            messagebox.showerror("Power error", str(error))
 
     # -----------------------------------------------------
     # STATUS MANAGEMENT

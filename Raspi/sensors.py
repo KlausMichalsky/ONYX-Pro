@@ -59,8 +59,18 @@ SHUTDOWN_HOLD_SECONDS = 5.0
 
 
 class ShutdownRequested(Exception):
-    """Solicitud de apagado seguro mediante el botón físico."""
+    """Solicitud de apagado mediante el botón físico."""
     pass
+
+
+class SessionStopRequested(Exception):
+    """La GUI solicitó terminar la sesión en un punto seguro."""
+    pass
+
+
+def check_session_stop(stop_requested_callback=None):
+    if stop_requested_callback is not None and stop_requested_callback():
+        raise SessionStopRequested
 
 # ============================================================
 # MAPEO FÍSICO DEL TABLERO
@@ -516,7 +526,7 @@ def wait_for_new_game():
 # ============================================================
 
 
-def read_stable_sensor_state():
+def read_stable_sensor_state(stop_requested_callback=None):
     """Espera a que las piezas se asienten y estabiliza las lecturas."""
     time.sleep(0.5)
 
@@ -524,6 +534,7 @@ def read_stable_sensor_state():
     stable_reads = 0
 
     for _ in range(40):
+        check_session_stop(stop_requested_callback)
         check_shutdown_request()
         read_all_sensors()
         current_state = board_state.copy()
@@ -548,11 +559,12 @@ def read_stable_sensor_state():
 # ESPERAR SINCRONIZACIÓN DEL TABLERO
 # ============================================================
 
-def wait_for_expected_state(expected_state, current_state):
+def wait_for_expected_state(expected_state, current_state, stop_requested_callback=None):
     """Espera hasta que los sensores coincidan con el estado esperado."""
 
     while current_state != expected_state:
 
+        check_session_stop(stop_requested_callback)
         check_shutdown_request()
 
         time.sleep(0.1)
@@ -569,10 +581,12 @@ def wait_for_human_confirmation(
     confirmed_state,
     change_history,
     maintenance_callback=None,
+    stop_requested_callback=None,
 ):
     """Espera el botón y devuelve el estado del tablero al confirmar."""
 
     while True:
+        check_session_stop(stop_requested_callback)
         check_shutdown_request()
 
         if maintenance_callback is not None:
@@ -601,7 +615,7 @@ def wait_for_human_confirmation(
 # SINCRONIZAR TABLERO DESPUÉS DEL MOVIMIENTO DEL ROBOT
 # ============================================================
 
-def synchronize_board(expected_state, current_state, change_history):
+def synchronize_board(expected_state, current_state, change_history, stop_requested_callback=None):
     """Verifica y sincroniza el tablero después de una jugada del robot."""
     global previous_state
 
@@ -613,6 +627,7 @@ def synchronize_board(expected_state, current_state, change_history):
         current_state = wait_for_expected_state(
             expected_state,
             current_state,
+            stop_requested_callback=stop_requested_callback,
         )
 
         change_history.clear()
@@ -646,7 +661,7 @@ def synchronize_board(expected_state, current_state, change_history):
 # INICIALIZAR Y VALIDAR POSICIÓN INICIAL
 # ============================================================
 
-def initialize_and_validate_sensors(expected_state):
+def initialize_and_validate_sensors(expected_state, stop_requested_callback=None):
     """Inicializa los sensores y espera la posición inicial correcta."""
     global previous_state
 
@@ -659,13 +674,15 @@ def initialize_and_validate_sensors(expected_state):
         print("Cuando estén listas, pulsá el botón para comprobar el tablero.")
 
     while confirmed_state != expected_state:
+        check_session_stop(stop_requested_callback)
         check_shutdown_request()
         while not button_pressed():
+            check_session_stop(stop_requested_callback)
             check_shutdown_request()
             time.sleep(0.05)
 
         wait_button_release()
-        confirmed_state = read_stable_sensor_state()
+        confirmed_state = read_stable_sensor_state(stop_requested_callback)
 
         if confirmed_state != expected_state:
             print("\n⚠️ La posición todavía no coincide con la inicial.")

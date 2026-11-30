@@ -38,6 +38,7 @@ def run_human_turn(
     change_history,
     mirror_coordinates,
     maintenance_callback=None,
+    stop_requested_callback=None,
 ):
     """Gestiona el turno humano y devuelve el estado confirmado."""
 
@@ -51,6 +52,7 @@ def run_human_turn(
             confirmed_state,
             change_history,
             maintenance_callback=maintenance_callback,
+            stop_requested_callback=stop_requested_callback,
         )
 
         # Si el tablero volvió a la posición confirmada.
@@ -96,7 +98,7 @@ def run_human_turn(
 # TURNO ROBOT
 # =========================
 
-def run_robot_turn(board, mirror_coordinates, change_history):
+def run_robot_turn(board, mirror_coordinates, change_history, stop_requested_callback=None):
     """Ejecuta la jugada del robot y sincroniza los sensores."""
 
     # Limpiar mensajes pendientes del puerto serie.
@@ -104,6 +106,9 @@ def run_robot_turn(board, mirror_coordinates, change_history):
 
     # Obtener la mejor jugada de Stockfish.
     stockfish_move = get_best_move(board)
+
+    # Si la solicitud llegó antes de iniciar el movimiento, no comenzar otro.
+    sensors.check_session_stop(stop_requested_callback)
 
     # Preparar las coordenadas físicas y los datos de captura.
     move, robot_move, capture_square, from_square = prepare_robot_move(
@@ -115,7 +120,11 @@ def run_robot_turn(board, mirror_coordinates, change_history):
     print("🤖 Robot_Stockfish_Board:", stockfish_move)
     print("🤖 Robot_Physical_Board:", robot_move)
 
-    # Ejecutar el movimiento o la captura.
+    # Última comprobación antes de iniciar una nueva secuencia mecánica.
+    sensors.check_session_stop(stop_requested_callback)
+
+    # Ejecutar el movimiento o la captura. Una vez iniciado, se deja terminar
+    # por completo para que ONYX nunca abandone una pieza sujetada.
     if capture_square is not None and from_square is not None:
         execute_robot_move(
             robot_move,
@@ -140,6 +149,7 @@ def run_robot_turn(board, mirror_coordinates, change_history):
         expected_state,
         confirmed_state,
         change_history,
+        stop_requested_callback=stop_requested_callback,
     )
 
     return confirmed_state
@@ -156,12 +166,16 @@ def run_game_loop(
     change_history,
     maintenance_mode=False,
     turn_callback=None,
+    stop_requested_callback=None,
 ):
     """Coordina los turnos hasta que termina la partida."""
     maintenance_console = (
         MaintenanceConsole() if maintenance_mode else None
     )
     while True:
+
+        # La parada se atiende entre turnos, nunca durante el transporte.
+        sensors.check_session_stop(stop_requested_callback)
 
         # Informar a la GUI quién debe mover antes de cada turno.
         if turn_callback is not None:
@@ -176,6 +190,7 @@ def run_game_loop(
                 maintenance_callback=(
                     maintenance_console.poll if maintenance_console else None
                 ),
+                stop_requested_callback=stop_requested_callback,
             )
 
             human_turn = False
@@ -185,6 +200,7 @@ def run_game_loop(
                 board,
                 mirror_coordinates,
                 change_history,
+                stop_requested_callback=stop_requested_callback,
             )
 
             human_turn = True
