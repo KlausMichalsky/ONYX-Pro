@@ -647,7 +647,7 @@ class OnyxApp:
         tk.Button(
             dialog,
             text="CANCEL",
-            font=("Arial", 11, "bold"),
+            font=("Arial", 10, "bold"),
             bg=PANEL_LIGHT,
             fg=TEXT,
             activebackground=BLUE_HOVER,
@@ -656,7 +656,7 @@ class OnyxApp:
             bd=0,
             cursor="hand2",
             command=dialog.destroy,
-        ).pack(fill="x", padx=75, pady=(10, 12), ipady=8)
+        ).pack(fill="x", padx=35, pady=5, ipady=7)
 
     def confirm_power(self, dialog, action):
 
