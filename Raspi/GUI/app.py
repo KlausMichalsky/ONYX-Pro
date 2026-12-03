@@ -51,12 +51,14 @@ class OnyxApp:
         self.current_screen = None
         self.session_events = queue.Queue()
         self.power_action_pending = False
+        self.home_action_pending = False
         self.game_session = GameSession(
             on_status=lambda value: self.session_events.put(("status", value)),
             on_turn=lambda value: self.session_events.put(("turn", value)),
             on_finished=lambda value: self.session_events.put(("finished", value)),
             on_error=lambda value: self.session_events.put(("error", value)),
             on_power_ready=lambda value: self.session_events.put(("power_ready", value)),
+            on_home_ready=lambda: self.session_events.put(("home_ready", None)),
         )
 
         # Main screen container
@@ -313,6 +315,9 @@ class OnyxApp:
 
                 elif event == "power_ready":
                     self.wait_for_session_exit(value)
+
+                elif event == "home_ready":
+                    self.wait_for_home_exit()
 
         except queue.Empty:
             pass
@@ -614,7 +619,7 @@ class OnyxApp:
 
         dialog = tk.Toplevel(self.root)
         dialog.title("ONYX-Pro Power")
-        dialog.geometry("340x225")
+        dialog.geometry("340x270")
         dialog.resizable(False, False)
         dialog.configure(bg=PANEL)
         dialog.transient(self.root)
@@ -642,6 +647,20 @@ class OnyxApp:
             fg=TEXT,
             relief="flat",
             command=lambda: self.confirm_power(dialog, "restart"),
+        ).pack(fill="x", padx=35, pady=5, ipady=7)
+
+        tk.Button(
+            dialog,
+            text="HOME",
+            font=("Arial", 10, "bold"),
+            bg=BLUE,
+            fg="white",
+            activebackground=BLUE_HOVER,
+            activeforeground="white",
+            relief="flat",
+            bd=0,
+            cursor="hand2",
+            command=lambda: self.confirm_home(dialog),
         ).pack(fill="x", padx=35, pady=5, ipady=7)
 
         tk.Button(
@@ -675,17 +694,69 @@ class OnyxApp:
 
         # Si hay una sesión activa, solicitar una parada coordinada.
         # El worker espera a que termine el movimiento/captura en curso.
-        if self.game_session.request_power_action(action):
-            self.power_action_pending = True
-            self.show_session_progress(
-                "SAFE SHUTDOWN" if action == "shutdown" else "SAFE RESTART",
-                "Finishing the current robot action and securing the chess piece...",
-            )
-            self.set_status("WARNING", "WAITING FOR SAFE ROBOT POSITION")
+        if self.game_session.is_running():
+            if self.game_session.request_power_action(action):
+                self.power_action_pending = True
+                self.show_session_progress(
+                    "SAFE SHUTDOWN" if action == "shutdown" else "SAFE RESTART",
+                    "Finishing the current robot action and securing the chess piece...",
+                )
+                self.set_status("WARNING", "WAITING FOR SAFE ROBOT POSITION")
+            else:
+                messagebox.showwarning(
+                    "ONYX-Pro",
+                    "Another session action is already in progress. Please wait.",
+                )
             return
 
         # En HOME o sin una sesión activa, no hay una acción de juego que esperar.
         self.execute_power_action(action)
+
+    def confirm_home(self, dialog):
+        dialog.grab_release()
+        dialog.destroy()
+
+        if self.home_action_pending or self.power_action_pending:
+            return
+
+        confirmed = messagebox.askyesno(
+            "Return to HOME",
+            "Are you sure you want to abandon the current game and return to HOME?\n\n"
+            "Before starting another game, restore all chess pieces to their starting positions.",
+        )
+        if not confirmed:
+            return
+
+        if self.game_session.request_home_action():
+            self.home_action_pending = True
+            self.show_session_progress(
+                "RETURNING TO HOME",
+                "Finishing the current robot action and resetting the Capture Board...",
+            )
+            self.set_status("WARNING", "WAITING FOR SAFE ROBOT POSITION")
+            return
+
+        if self.game_session.is_running():
+            messagebox.showwarning(
+                "ONYX-Pro",
+                "Another session action is already in progress. Please wait.",
+            )
+            return
+
+        # No active game session: HOME can be shown immediately.
+        self.show_home()
+        self.set_status("IDLE", "ROBOT NOT INITIALIZED")
+
+    def wait_for_home_exit(self):
+        """Wait until hardware cleanup is complete before showing HOME."""
+        if self.game_session.is_running():
+            self.root.after(100, self.wait_for_home_exit)
+            return
+
+        self.home_action_pending = False
+        self.power_action_pending = False
+        self.show_home()
+        self.set_status("IDLE", "ROBOT NOT INITIALIZED")
 
     def wait_for_session_exit(self, action):
         """Espera a que el hilo termine también su limpieza de hardware."""

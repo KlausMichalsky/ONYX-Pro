@@ -15,6 +15,7 @@ from robot import (
     initialize_serial,
     initialize_robot,
     do_homing,
+    reset_capture_board,
     shutdown_robot,
 )
 
@@ -43,17 +44,20 @@ class GameSession:
         on_finished=None,
         on_error=None,
         on_power_ready=None,
+        on_home_ready=None,
     ):
         self.on_status = on_status
         self.on_turn = on_turn
         self.on_finished = on_finished
         self.on_error = on_error
         self.on_power_ready = on_power_ready
+        self.on_home_ready = on_home_ready
 
         self._thread = None
         self._lock = Lock()
         self._stop_event = Event()
         self._power_action = None
+        self._home_requested = False
 
     def _notify(self, callback, *args):
         """Notifica a la GUI sin permitir que un callback rompa la sesión."""
@@ -83,6 +87,7 @@ class GameSession:
 
             self._stop_event.clear()
             self._power_action = None
+            self._home_requested = False
             self._thread = Thread(
                 target=self._run,
                 args=(color,),
@@ -104,9 +109,20 @@ class GameSession:
         with self._lock:
             if self._thread is None or not self._thread.is_alive():
                 return False
-            if self._power_action is not None:
+            if self._power_action is not None or self._home_requested:
                 return False
             self._power_action = action
+            self._stop_event.set()
+            return True
+
+    def request_home_action(self):
+        """Solicita volver a HOME después de completar la acción segura actual."""
+        with self._lock:
+            if self._thread is None or not self._thread.is_alive():
+                return False
+            if self._power_action is not None or self._home_requested:
+                return False
+            self._home_requested = True
             self._stop_event.set()
             return True
 
@@ -180,7 +196,10 @@ class GameSession:
                 self._notify(self.on_finished, "Game session ended.")
 
         except sensors.SessionStopRequested:
-            self._notify(self.on_status, "SAFE POWER ACTION REQUESTED")
+            if self._home_requested:
+                self._notify(self.on_status, "RETURNING TO HOME")
+            else:
+                self._notify(self.on_status, "SAFE POWER ACTION REQUESTED")
 
         except sensors.ShutdownRequested:
             self._notify(self.on_status, "SHUTDOWN REQUESTED")
@@ -197,10 +216,21 @@ class GameSession:
             # Si la sesión no llegó a iniciar el hardware, no hay nada que cerrar.
             # En caso de error o salida, dejamos los periféricos en estado seguro.
             if hardware_started:
+                # El movimiento ya terminó en un punto seguro. Reiniciar el
+                # contador antes de que shutdown_robot cierre el puerto serie.
+                if self._home_requested:
+                    try:
+                        reset_capture_board()
+                    except Exception:
+                        traceback.print_exc()
+
                 self._safe_shutdown()
 
             if self._power_action is not None:
                 self._notify(self.on_power_ready, self._power_action)
+
+            if self._home_requested:
+                self._notify(self.on_home_ready)
 
     @staticmethod
     def _safe_shutdown():

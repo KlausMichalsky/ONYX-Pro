@@ -178,6 +178,17 @@ def initialize_robot():
     send_to_robot("CAPTURERESET")
 
 
+
+def reset_capture_board():
+    """Reinicia el contador de capturas antes de cerrar la sesión serie."""
+    if ser is None or not ser.is_open:
+        raise RuntimeError("Cannot reset Capture Board: serial connection is not open.")
+
+    send_to_robot("CAPTURERESET")
+    ser.flush()
+    print("Capture Board counter reset command sent.")
+
+
 # =========================
 # LEER RESPUESTA SERIE
 # =========================
