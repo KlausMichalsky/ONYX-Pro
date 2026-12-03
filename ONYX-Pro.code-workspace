@@ -9,6 +9,7 @@
 			"path": "Raspi"
 		},
 		{
+			"name": "ONYX-Pro",
 			"path": "."
 		}
 	],

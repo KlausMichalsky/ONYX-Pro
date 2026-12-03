@@ -7,6 +7,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+
+### Changed
+
+### Fixed
+
+### Removed
+
+### Security
+
+---
+
+## [2.0.0] - 2026-12-03
+
+### Added
+- Added a touchscreen graphical user interface for the Raspberry Pi display.
+- Added a HOME screen for starting a game and selecting the player's color.
+- Added dedicated game-screen controls, including a confirmed option to return safely to HOME without restarting the Raspberry Pi.
+- Added Power Options for safe system shutdown and restart.
+- Added automatic chessboard validation after homing, continuously checking piece positions until all 64 squares match the expected starting position.
+- Added a BOARD READY state and a CONFIRM AND START GAME action before a new game begins.
+- Added a final stable sensor-state check before starting a game.
+- Added the `onyx-gui.service` system service for automatic GUI startup.
+
+### Changed
+- Changed the Raspberry Pi User Button GPIO configuration from GPIO26 to GPIO17 for the display/GUI generation.
+- Routed GUI actions through the Python application layer rather than allowing the GUI to communicate directly with the RP2040 serial interface.
+
+### Security
+---
+
+## [1.1.0] - 2026-11-22
+
+### Added
 - Implemented en passant capture-square detection in `game.py`.
 - Added physical coordinate mirroring for captured and attacking squares.
 - Extended robot capture commands to transmit the captured square, attacker starting square and destination square.
@@ -26,12 +59,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Starting a new game after ending the previous game with a 1-second button press.
 - Shutting down the Raspberry Pi after ending a game with a button press longer than 5 seconds.
 
-### Removed
-- 
-
 ### Security
-- 
-
 ---
 
 ## [1.0.0] - 2026-11-15

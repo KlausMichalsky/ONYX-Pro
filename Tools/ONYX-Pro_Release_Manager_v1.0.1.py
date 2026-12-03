@@ -27,6 +27,14 @@ COMPONENTS = {
 
 }
 
+CHANGELOG_FILES = {
+
+    "Zero": "FIRMWARE_CHANGELOG.md",
+
+    "Raspi": "SOFTWARE_CHANGELOG.md",
+
+}
+
 
 def find_repo_root():
 
@@ -537,13 +545,13 @@ class ReleaseManager:
 
         folder = self.component.get()
 
-        path = self.root / folder / "CHANGELOG.md"
+        path = self.root / folder / CHANGELOG_FILES[folder]
 
         if not path.is_file():
 
             raise FileNotFoundError(
 
-                f"CHANGELOG.md not found:\n{path}"
+                f"{CHANGELOG_FILES[folder]} not found:\n{path}"
 
             )
 
@@ -559,7 +567,7 @@ class ReleaseManager:
 
         folder = self.component.get()
 
-        path = self.root / folder / "CHANGELOG.md"
+        path = self.root / folder / CHANGELOG_FILES[folder]
 
         if path.is_file():
 
@@ -575,7 +583,7 @@ class ReleaseManager:
 
             self.status_label.config(
 
-                text=f"CHANGELOG not found: {path}"
+                text=f"{CHANGELOG_FILES[folder]} not found: {path}"
 
             )
 
@@ -911,7 +919,7 @@ class ReleaseManager:
 
         backup = path.with_name(
 
-            f"CHANGELOG.backup_{timestamp}.md"
+            f"{path.stem}.backup_{timestamp}{path.suffix}"
 
         )
 
@@ -935,7 +943,7 @@ class ReleaseManager:
 
                 "Save error",
 
-                f"Could not save CHANGELOG:\n{error}"
+                f"Could not save {path.name}:\n{error}"
 
             )
 

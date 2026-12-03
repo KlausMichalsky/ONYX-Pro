@@ -15,6 +15,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Removed
 
 ### Security
+
+---
+
+## [2.0.0] - 2026-12-03
+
+### Added
+- Added XY motor control commands (`XYOFF` and `XYON`).
+
+### Changed
+- Changed the User Button GPIO assignment from GPIO26 to GPIO17.
+
+### Security
 ---
 
 ## [1.1.0] - 2026-11-22
