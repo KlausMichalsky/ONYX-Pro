@@ -705,7 +705,7 @@ class OnyxApp:
 
         dialog = tk.Toplevel(self.root)
         dialog.title("ONYX-Pro Power")
-        dialog.geometry("340x270")
+        dialog.geometry("340x225")
         dialog.resizable(False, False)
         dialog.configure(bg=PANEL)
         dialog.transient(self.root)
@@ -733,20 +733,6 @@ class OnyxApp:
             fg=TEXT,
             relief="flat",
             command=lambda: self.confirm_power(dialog, "restart"),
-        ).pack(fill="x", padx=35, pady=5, ipady=7)
-
-        tk.Button(
-            dialog,
-            text="HOME",
-            font=("Arial", 10, "bold"),
-            bg=BLUE,
-            fg="white",
-            activebackground=BLUE_HOVER,
-            activeforeground="white",
-            relief="flat",
-            bd=0,
-            cursor="hand2",
-            command=lambda: self.confirm_home(dialog),
         ).pack(fill="x", padx=35, pady=5, ipady=7)
 
         tk.Button(
