@@ -633,6 +633,11 @@ class OnyxApp:
 
     def create_header(self, title, back_command):
 
+        # During an active game, the back arrow directly offers QUIT to HOME.
+        # All other screens retain their existing back navigation.
+        if self.current_screen == "turn":
+            back_command = self.quit_current_game
+
         header = tk.Frame(self.container, bg=BG)
         header.pack(fill="x", padx=24, pady=(15, 5))
 
@@ -793,19 +798,23 @@ class OnyxApp:
         # En HOME o sin una sesión activa, no hay una acción de juego que esperar.
         self.execute_power_action(action)
 
-    def confirm_home(self, dialog):
-        dialog.grab_release()
-        dialog.destroy()
-
+    def quit_current_game(self):
+        """Ask directly before safely quitting the active game and returning HOME."""
         if self.home_action_pending or self.power_action_pending:
             return
 
         confirmed = messagebox.askyesno(
-            "Return to HOME",
-            "Are you sure you want to abandon the current game and return to HOME?\n\n"
-            "Before starting another game, restore all chess pieces to their starting positions.",
+            "QUIT GAME",
+            "Are you sure you want to quit the current game and return to HOME?",
         )
         if not confirmed:
+            return
+
+        self._begin_return_home()
+
+    def _begin_return_home(self):
+        """Reuse the coordinated, safe HOME transition from every entry point."""
+        if self.home_action_pending or self.power_action_pending:
             return
 
         if self.game_session.request_home_action():
@@ -824,9 +833,25 @@ class OnyxApp:
             )
             return
 
-        # No active game session: HOME can be shown immediately.
         self.show_home()
         self.set_status("IDLE", "ROBOT NOT INITIALIZED")
+
+    def confirm_home(self, dialog):
+        dialog.grab_release()
+        dialog.destroy()
+
+        if self.home_action_pending or self.power_action_pending:
+            return
+
+        confirmed = messagebox.askyesno(
+            "Return to HOME",
+            "Are you sure you want to abandon the current game and return to HOME?\n\n"
+            "Before starting another game, restore all chess pieces to their starting positions.",
+        )
+        if not confirmed:
+            return
+
+        self._begin_return_home()
 
     def wait_for_home_exit(self):
         """Wait until hardware cleanup is complete before showing HOME."""
