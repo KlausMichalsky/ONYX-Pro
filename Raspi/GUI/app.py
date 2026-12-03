@@ -59,6 +59,9 @@ class OnyxApp:
             on_error=lambda value: self.session_events.put(("error", value)),
             on_power_ready=lambda value: self.session_events.put(("power_ready", value)),
             on_home_ready=lambda: self.session_events.put(("home_ready", None)),
+            on_validation_status=lambda value: self.session_events.put(
+                ("validation_status", value)
+            ),
         )
 
         # Main screen container
@@ -319,6 +322,9 @@ class OnyxApp:
                 elif event == "home_ready":
                     self.wait_for_home_exit()
 
+                elif event == "validation_status":
+                    self.handle_validation_status(value)
+
         except queue.Empty:
             pass
 
@@ -343,8 +349,8 @@ class OnyxApp:
 
         elif status == "CHECKING CHESSBOARD":
             self.show_session_progress(
-                status,
-                "Checking all chess pieces and sensor positions...",
+                "CHECK PIECE POSITIONS",
+                "Please wait while ONYX checks the starting position...",
             )
             self.set_status("BUSY", "VALIDATING CHESSBOARD")
 
@@ -400,6 +406,81 @@ class OnyxApp:
             bg=BG,
             fg=BLUE,
         ).pack(pady=(22, 0))
+
+    def handle_validation_status(self, status):
+        if status == "CHECK PIECE POSITIONS":
+            self.show_board_validation(
+                ready=False,
+                title="CHECK PIECE POSITIONS",
+                description="Please place all chess pieces in their correct starting positions.",
+            )
+            self.set_status("WARNING", "WAITING FOR CORRECT PIECE POSITIONS")
+
+        elif status == "BOARD READY":
+            self.show_board_validation(
+                ready=True,
+                title="BOARD READY",
+                description="All chess pieces are correctly positioned.\n\n"
+                            "Please remove your hands from the board, then confirm to start.",
+            )
+            self.set_status("READY", "WAITING FOR YOUR CONFIRMATION")
+
+    def show_board_validation(self, ready, title, description):
+        self.clear_screen()
+        self.current_screen = "board_validation"
+
+        self.create_header(title, lambda: None)
+
+        tk.Label(
+            self.container,
+            text="✓" if ready else "♟",
+            font=("Arial", 48, "bold"),
+            bg=BG,
+            fg=GREEN if ready else YELLOW,
+        ).pack(pady=(22, 8))
+
+        tk.Label(
+            self.container,
+            text=title,
+            font=("Arial", 21, "bold"),
+            bg=BG,
+            fg=GREEN if ready else TEXT,
+        ).pack(pady=(0, 10))
+
+        tk.Label(
+            self.container,
+            text=description,
+            font=("Arial", 11),
+            bg=BG,
+            fg=MUTED,
+            justify="center",
+            wraplength=690,
+        ).pack(padx=35, pady=(0, 12))
+
+        if ready:
+            self.board_confirm_button = tk.Button(
+                self.container,
+                text="CONFIRM AND START GAME",
+                font=("Arial", 12, "bold"),
+                bg=GREEN,
+                fg="#10151D",
+                activebackground="#52D99D",
+                activeforeground="#10151D",
+                relief="flat",
+                bd=0,
+                cursor="hand2",
+                command=self.confirm_board_and_start,
+            )
+            self.board_confirm_button.pack(pady=(5, 12), ipadx=28, ipady=12)
+
+    def confirm_board_and_start(self):
+        button = getattr(self, "board_confirm_button", None)
+        if button is not None:
+            button.configure(state="disabled", text="CONFIRMING...")
+
+        if not self.game_session.confirm_board_and_start():
+            if button is not None and button.winfo_exists():
+                button.configure(state="normal", text="CONFIRM AND START GAME")
 
     def show_turn_screen(self, turn):
 

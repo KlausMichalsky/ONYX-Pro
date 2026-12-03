@@ -661,36 +661,74 @@ def synchronize_board(expected_state, current_state, change_history, stop_reques
 # INICIALIZAR Y VALIDAR POSICIÓN INICIAL
 # ============================================================
 
-def initialize_and_validate_sensors(expected_state, stop_requested_callback=None):
-    """Inicializa los sensores y espera la posición inicial correcta."""
+def initialize_and_validate_sensors(
+    expected_state,
+    stop_requested_callback=None,
+    validation_status_callback=None,
+    confirmation_event=None,
+):
+    """
+    Inicializa los sensores, valida automáticamente las 64 casillas y espera
+    la confirmación táctil de la GUI antes de permitir que el robot juegue.
+    """
     global previous_state
 
+    def notify(status):
+        if validation_status_callback is not None:
+            try:
+                validation_status_callback(status)
+            except Exception:
+                # Un problema de interfaz no debe interrumpir la validación
+                # ni dejar el hardware en un estado inesperado.
+                pass
+
     init_sensors()
-    confirmed_state = read_stable_sensor_state()
+    confirmed_state = read_stable_sensor_state(stop_requested_callback)
 
-    if confirmed_state != expected_state:
-        print("\n❌ Los sensores no coinciden con la posición inicial.")
-        print("♟️ Colocá todas las piezas en su posición inicial.")
-        print("Cuando estén listas, pulsá el botón para comprobar el tablero.")
+    board_ready = False
 
-    while confirmed_state != expected_state:
+    while True:
         check_session_stop(stop_requested_callback)
         check_shutdown_request()
-        while not button_pressed():
-            check_session_stop(stop_requested_callback)
-            check_shutdown_request()
-            time.sleep(0.05)
 
-        wait_button_release()
+        # Leer de forma estable en cada ciclo. Así la corrección de una pieza
+        # se detecta automáticamente, sin pulsar el botón físico.
         confirmed_state = read_stable_sensor_state(stop_requested_callback)
 
         if confirmed_state != expected_state:
-            print("\n⚠️ La posición todavía no coincide con la inicial.")
-            print("Corregí las piezas y volvé a pulsar el botón.")
+            if board_ready:
+                board_ready = False
+                if confirmation_event is not None:
+                    confirmation_event.clear()
+
+            notify("CHECK PIECE POSITIONS")
+            time.sleep(0.1)
+            continue
+
+        if not board_ready:
+            board_ready = True
+            notify("BOARD READY")
+
+            # Compatibilidad con llamadas antiguas que no soliciten
+            # confirmación explícita desde la GUI.
+            if confirmation_event is None:
+                break
+
+        # Mientras espera la confirmación táctil, continúa vigilando el
+        # tablero. Si una pieza se mueve, el siguiente ciclo retira BOARD READY.
+        if confirmation_event.wait(timeout=0.1):
+            final_state = read_stable_sensor_state(stop_requested_callback)
+
+            if final_state == expected_state:
+                confirmed_state = final_state
+                break
+
+            confirmation_event.clear()
+            board_ready = False
+            notify("CHECK PIECE POSITIONS")
 
     previous_state = confirmed_state.copy()
-
-    print("✅ Sensores y botón listos")
+    print("✅ Sensores y posición inicial confirmados")
     return confirmed_state
 
 

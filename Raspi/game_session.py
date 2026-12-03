@@ -45,6 +45,7 @@ class GameSession:
         on_error=None,
         on_power_ready=None,
         on_home_ready=None,
+        on_validation_status=None,
     ):
         self.on_status = on_status
         self.on_turn = on_turn
@@ -52,10 +53,12 @@ class GameSession:
         self.on_error = on_error
         self.on_power_ready = on_power_ready
         self.on_home_ready = on_home_ready
+        self.on_validation_status = on_validation_status
 
         self._thread = None
         self._lock = Lock()
         self._stop_event = Event()
+        self._board_confirmation_event = Event()
         self._power_action = None
         self._home_requested = False
 
@@ -86,6 +89,7 @@ class GameSession:
                 return False
 
             self._stop_event.clear()
+            self._board_confirmation_event.clear()
             self._power_action = None
             self._home_requested = False
             self._thread = Thread(
@@ -128,6 +132,13 @@ class GameSession:
 
     def stop_requested(self):
         return self._stop_event.is_set()
+
+    def confirm_board_and_start(self):
+        """Autoriza el inicio solo después de que la GUI muestre BOARD READY."""
+        if not self.is_running() or self.stop_requested():
+            return False
+        self._board_confirmation_event.set()
+        return True
 
     def _check_stop_request(self):
         sensors.check_session_stop(self.stop_requested)
@@ -174,6 +185,10 @@ class GameSession:
             confirmed_state = sensors.initialize_and_validate_sensors(
                 expected_state,
                 stop_requested_callback=self.stop_requested,
+                validation_status_callback=lambda status: self._notify(
+                    self.on_validation_status, status
+                ),
+                confirmation_event=self._board_confirmation_event,
             )
 
             # 7. Mostrar el primer turno e iniciar la partida.
