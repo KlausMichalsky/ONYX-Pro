@@ -18,6 +18,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.0.1] - 2026-12-06
+
+### Added
+Added passwordless sudo permissions for safe Raspberry Pi shutdown and restart operations.
+Added automatic detection of the ONYX-Pro installation directory and associated system user in the GUI startup process.
+
+### Changed
+Updated the GUI startup script (onyx-gui-start.sh) for improved system integration.
+Updated the onyx-gui.service configuration for automatic GUI startup.
+Synchronized the development image with the tested commercial software configuration from v2.0.3.
+Updated the development image using ONYX-Pro Image Builder v0.4.20.
+
+### Fixed
+Fixed shutdown and restart permissions for the ONYX-Pro GUI power options.
+Improved compatibility between the GUI startup process and the commercial Raspberry Pi environment.
+
+### Removed
+Removed unnecessary remnants of the first-boot graphical dependency installer.
+
+### Security
+Configured restricted sudoers permissions for the ONYX-Pro system user to execute authorized shutdown and restart operations without a password.
+---
+
 ## [2.0.0] - 2026-12-03
 
 ### Added
