@@ -26,6 +26,7 @@ extern float currentElbowAngle;
 // API PUBLICA FUNCIONES DE CONTROL DE MOTOR
 // -----------------------------------------------------------------------
 void motorsInit();
+void setGameSpeed(bool lowSpeed);
 void motorsEnableXY();
 void motorEnableZ();
 void motorsDisableXY();

@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from home_screen import HomeScreen
 from calibration import CalibrationScreen
 from game_session import GameSession
+from config import load_game_speed, save_game_speed
 
 # =========================================================
 # ONYX-Pro GUI
@@ -48,6 +49,7 @@ class OnyxApp:
         self.root.configure(bg=BG)
 
         self.selected_color = None
+        self.game_speed = load_game_speed()
         self.current_screen = None
         self.session_events = queue.Queue()
         self.power_action_pending = False
@@ -133,11 +135,65 @@ class OnyxApp:
             CalibrationScreen(self.container, self)
 
         elif name == "settings":
-            self.show_placeholder(
-                "SETTINGS",
-                "System and game preferences will be configured here.",
-                "HOME",
+            self.show_settings()
+
+    def show_settings(self):
+        """Game preferences. Selection is saved immediately on the Raspberry Pi."""
+        self.clear_screen()
+        self.current_screen = "settings"
+        self.create_header("SETTINGS", self.show_home)
+
+        tk.Label(
+            self.container, text="GAME SPEED", font=("Arial", 20, "bold"),
+            bg=BG, fg=TEXT,
+        ).pack(pady=(28, 5))
+        tk.Label(
+            self.container, text="Choose the movement speed used during a game",
+            font=("Arial", 10), bg=BG, fg=MUTED,
+        ).pack(pady=(0, 18))
+
+        choices = tk.Frame(self.container, bg=BG)
+        choices.pack()
+
+        self.game_speed_status = tk.Label(
+            self.container, text="", font=("Arial", 9), bg=BG, fg=GREEN
+        )
+        self.game_speed_status.pack(pady=(14, 0))
+
+        self._refresh_game_speed_buttons(choices)
+
+        tk.Label(
+            self.container,
+            text="HIGH: original speed (24 V)     LOW: 50% speed and acceleration (tested at 12 V)",
+            font=("Arial", 8), bg=BG, fg=MUTED,
+        ).pack(pady=(8, 0))
+
+    def _refresh_game_speed_buttons(self, parent):
+        for widget in parent.winfo_children():
+            widget.destroy()
+
+        for mode, description in (("HIGH", "Original speed"), ("LOW", "50% speed / acceleration")):
+            selected = self.game_speed == mode
+            color = BLUE if selected else PANEL
+            button = tk.Button(
+                parent, text=f"{mode}\n{description}" + ("\n✓ SELECTED" if selected else ""),
+                font=("Arial", 11, "bold"), bg=color, fg="white",
+                activebackground=BLUE_HOVER, activeforeground="white",
+                relief="flat", bd=0, width=23, height=4,
+                command=lambda value=mode, frame=parent: self.select_game_speed(value, frame),
             )
+            button.pack(side="left", padx=10)
+
+    def select_game_speed(self, mode, parent):
+        try:
+            save_game_speed(mode)
+        except OSError as error:
+            messagebox.showerror("ONYX-Pro", f"Could not save game speed:\n{error}")
+            return
+
+        self.game_speed = mode
+        self.game_speed_status.config(text=f"{mode} saved successfully", fg=GREEN)
+        self._refresh_game_speed_buttons(parent)
 
     # -----------------------------------------------------
     # COLOR SELECTION
