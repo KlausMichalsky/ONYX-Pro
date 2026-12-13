@@ -139,6 +139,22 @@ void processCommand(const String &cmdStr) {
     COMM.println("]");
 
     // ---------------------------------------------------------------
+    // GAME SPEED (solo movimientos de juego; homing no se modifica)
+    // ---------------------------------------------------------------
+    if (trimmedCmd == "GAMESPEED HIGH") {
+        setGameSpeed(false);
+        return;
+    }
+    if (trimmedCmd == "GAMESPEED LOW") {
+        setGameSpeed(true);
+        return;
+    }
+    if (trimmedCmd.startsWith("GAMESPEED")) {
+        COMM.println("ERROR GAMESPEED FORMAT");
+        return;
+    }
+
+    // ---------------------------------------------------------------
     // CONSULTAR OFFSETS ACTUALES
     // ---------------------------------------------------------------
 

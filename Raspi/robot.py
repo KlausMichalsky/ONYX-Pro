@@ -368,6 +368,30 @@ def do_homing():
     )
 
 
+def set_game_speed(mode):
+    """Aplica el modo de velocidad y espera confirmación explícita del RP2040."""
+    mode = str(mode).strip().upper()
+    if mode not in ("HIGH", "LOW"):
+        raise ValueError("Game speed must be HIGH or LOW")
+    if ser is None or not ser.is_open:
+        raise RuntimeError("Serial connection is not available for game speed setup")
+
+    ser.reset_input_buffer()
+    send_to_robot(f"GAMESPEED {mode}")
+    ser.flush()
+    deadline = time.monotonic() + 3.0
+    expected = f"GAME SPEED OK {mode}"
+
+    while time.monotonic() < deadline:
+        line = read_robot_line()
+        if line == expected:
+            return True
+        if line.startswith("ERROR GAMESPEED"):
+            raise RuntimeError(f"RP2040 rejected game speed: {line}")
+
+    raise TimeoutError(f"RP2040 did not confirm game speed {mode}")
+
+
 # =========================
 # WAIT ANY
 # =========================
