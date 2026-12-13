@@ -368,16 +368,26 @@ def do_homing():
     )
 
 
-def set_game_speed(mode):
-    """Aplica el modo de velocidad y espera confirmación explícita del RP2040."""
+def set_game_speed(mode, low_profile=None):
+    """Aplica HIGH original o envía los seis parámetros independientes de LOW."""
     mode = str(mode).strip().upper()
     if mode not in ("HIGH", "LOW"):
         raise ValueError("Game speed must be HIGH or LOW")
     if ser is None or not ser.is_open:
         raise RuntimeError("Serial connection is not available for game speed setup")
 
+    if mode == "HIGH":
+        command = "GAMESPEED HIGH"
+    else:
+        if not isinstance(low_profile, dict):
+            raise ValueError("LOW profile is required")
+        keys = ("j1_speed", "j1_acceleration", "j2_speed",
+                "j2_acceleration", "z_speed", "z_acceleration")
+        values = [int(low_profile[key]) for key in keys]
+        command = "GAMESPEED LOW " + " ".join(str(value) for value in values)
+
     ser.reset_input_buffer()
-    send_to_robot(f"GAMESPEED {mode}")
+    send_to_robot(command)
     ser.flush()
     deadline = time.monotonic() + 3.0
     expected = f"GAME SPEED OK {mode}"

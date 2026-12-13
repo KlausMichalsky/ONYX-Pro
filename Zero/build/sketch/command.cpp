@@ -150,6 +150,20 @@ void processCommand(const String &cmdStr) {
         setGameSpeed(true);
         return;
     }
+    if (trimmedCmd.startsWith("GAMESPEED LOW ")) {
+        float j1Speed, j1Acceleration, j2Speed, j2Acceleration, zSpeed, zAcceleration;
+        const char *args = trimmedCmd.c_str() + 14;
+        int parsed = sscanf(args, "%f %f %f %f %f %f",
+                            &j1Speed, &j1Acceleration, &j2Speed,
+                            &j2Acceleration, &zSpeed, &zAcceleration);
+        if (parsed != 6) {
+            COMM.println("ERROR GAMESPEED FORMAT");
+            return;
+        }
+        setGameSpeedLow(j1Speed, j1Acceleration, j2Speed,
+                        j2Acceleration, zSpeed, zAcceleration);
+        return;
+    }
     if (trimmedCmd.startsWith("GAMESPEED")) {
         COMM.println("ERROR GAMESPEED FORMAT");
         return;

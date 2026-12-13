@@ -17,6 +17,7 @@
 #include <Arduino.h>
 
 #include <AccelStepper.h>
+#include <math.h>
 
 #include "config.h"
 #include "core.h"
@@ -62,17 +63,48 @@ void motorsInit() {
 
 // GAME SPEED: solo afecta movimientos de juego. El homing conserva sus valores originales.
 void setGameSpeed(bool lowSpeed) {
-    const float factor = lowSpeed ? 0.5f : 1.0f;
+    // Compatibilidad: HIGH conserva exactamente los valores originales.
+    if (!lowSpeed) {
+        motor1.setMaxSpeed(motor1Config.fastSpeed);
+        motor1.setAcceleration(motor1Config.acceleration);
+        motor2.setMaxSpeed(motor2Config.fastSpeed);
+        motor2.setAcceleration(motor2Config.acceleration);
+        motor3.setMaxSpeed(Z_GAME_SPEED);
+        motor3.setAcceleration(Z_GAME_ACCELERATION);
+    } else {
+        // Fallback compatible para el comando antiguo GAMESPEED LOW.
+        setGameSpeedLow(motor1Config.fastSpeed * 0.5f, motor1Config.acceleration * 0.5f,
+                        motor2Config.fastSpeed * 0.5f, motor2Config.acceleration * 0.5f,
+                        Z_GAME_SPEED * 0.5f, Z_GAME_ACCELERATION * 0.5f);
+        return;
+    }
+    COMM.println("GAME SPEED OK HIGH");
+}
 
-    motor1.setMaxSpeed(motor1Config.fastSpeed * factor);
-    motor1.setAcceleration(motor1Config.acceleration * factor);
-    motor2.setMaxSpeed(motor2Config.fastSpeed * factor);
-    motor2.setAcceleration(motor2Config.acceleration * factor);
-    motor3.setMaxSpeed(Z_GAME_SPEED * factor);
-    motor3.setAcceleration(Z_GAME_ACCELERATION * factor);
+void setGameSpeedLow(float j1Speed, float j1Acceleration,
+                     float j2Speed, float j2Acceleration,
+                     float zSpeed, float zAcceleration) {
+    // Límites duplicados en el RP2040: no aceptar parámetros inseguros.
+    if (!isfinite(j1Speed) || !isfinite(j1Acceleration) ||
+        !isfinite(j2Speed) || !isfinite(j2Acceleration) ||
+        !isfinite(zSpeed) || !isfinite(zAcceleration) ||
+        j1Speed < 1000 || j1Speed > 55000 ||
+        j1Acceleration < 1000 || j1Acceleration > 20000 ||
+        j2Speed < 1000 || j2Speed > 55000 ||
+        j2Acceleration < 1000 || j2Acceleration > 20000 ||
+        zSpeed < 1000 || zSpeed > 55000 ||
+        zAcceleration < 2000 || zAcceleration > 100000) {
+        COMM.println("ERROR GAMESPEED RANGE");
+        return;
+    }
 
-    COMM.print("GAME SPEED OK ");
-    COMM.println(lowSpeed ? "LOW" : "HIGH");
+    motor1.setMaxSpeed(j1Speed);
+    motor1.setAcceleration(j1Acceleration);
+    motor2.setMaxSpeed(j2Speed);
+    motor2.setAcceleration(j2Acceleration);
+    motor3.setMaxSpeed(zSpeed);
+    motor3.setAcceleration(zAcceleration);
+    COMM.println("GAME SPEED OK LOW");
 }
 
 void motorsEnableXY() {

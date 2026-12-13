@@ -34,7 +34,7 @@ from game import (
 )
 
 from controller import run_game_loop
-from config import load_game_speed
+from config import load_game_speed, load_low_profile
 
 
 class GameSession:
@@ -209,8 +209,9 @@ class GameSession:
             # Aplicar la preferencia persistente solo después del homing.
             # HIGH restaura exactamente los valores originales del firmware.
             selected_game_speed = load_game_speed()
-            set_game_speed(selected_game_speed)
-            print(f"♵ Game speed selected: {selected_game_speed}")
+            low_profile = load_low_profile() if selected_game_speed == "LOW" else None
+            set_game_speed(selected_game_speed, low_profile)
+            print(f"Game speed selected: {selected_game_speed}")
 
             # Las solicitudes se atienden después de completar el homing.
             self._check_stop_request()
@@ -311,7 +312,6 @@ class GameSession:
             sensors.shutdown_sensors,
             shutdown_stockfish,
             shutdown_robot,
-    set_game_speed,
         )
 
         for close_function in shutdown_steps:

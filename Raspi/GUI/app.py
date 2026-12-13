@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from home_screen import HomeScreen
 from calibration import CalibrationScreen
 from game_session import GameSession
-from config import load_game_speed, save_game_speed
+from config import (load_game_speed, save_game_speed, load_low_profile, save_low_profile)
 
 # =========================================================
 # ONYX-Pro GUI
@@ -138,62 +138,90 @@ class OnyxApp:
             self.show_settings()
 
     def show_settings(self):
-        """Game preferences. Selection is saved immediately on the Raspberry Pi."""
+        """Select HIGH/LOW and edit the independent LOW motor profile."""
         self.clear_screen()
         self.current_screen = "settings"
         self.create_header("SETTINGS", self.show_home)
 
-        tk.Label(
-            self.container, text="GAME SPEED", font=("Arial", 20, "bold"),
-            bg=BG, fg=TEXT,
-        ).pack(pady=(28, 5))
-        tk.Label(
-            self.container, text="Choose the movement speed used during a game",
-            font=("Arial", 10), bg=BG, fg=MUTED,
-        ).pack(pady=(0, 18))
+        tk.Label(self.container, text="GAME SPEED", font=("Arial", 18, "bold"),
+                 bg=BG, fg=TEXT).pack(pady=(8, 2))
+        tk.Label(self.container, text="HIGH keeps the original firmware values.",
+                 font=("Arial", 9), bg=BG, fg=MUTED).pack(pady=(0, 7))
 
         choices = tk.Frame(self.container, bg=BG)
         choices.pack()
-
-        self.game_speed_status = tk.Label(
-            self.container, text="", font=("Arial", 9), bg=BG, fg=GREEN
-        )
-        self.game_speed_status.pack(pady=(14, 0))
-
+        self.game_speed_status = tk.Label(self.container, text="",
+                                           font=("Arial", 8), bg=BG, fg=GREEN)
+        self.game_speed_status.pack(pady=(3, 3))
         self._refresh_game_speed_buttons(choices)
 
-        tk.Label(
-            self.container,
-            text="HIGH: original speed (24 V)     LOW: 50% speed and acceleration (tested at 12 V)",
-            font=("Arial", 8), bg=BG, fg=MUTED,
-        ).pack(pady=(8, 0))
+        tk.Label(self.container, text="LOW PROFILE  |  editable values",
+                 font=("Arial", 10, "bold"), bg=BG, fg=TEXT).pack(pady=(3, 4))
+        profile = load_low_profile()
+        fields = (
+            ("J1 MAX SPEED", "j1_speed"),
+            ("J1 ACCELERATION", "j1_acceleration"),
+            ("J2 MAX SPEED", "j2_speed"),
+            ("J2 ACCELERATION", "j2_acceleration"),
+            ("Z MAX SPEED", "z_speed"),
+            ("Z ACCELERATION", "z_acceleration"),
+        )
+        editor = tk.Frame(self.container, bg=BG)
+        editor.pack(padx=30)
+        self.low_profile_entries = {}
+        for index, (label, key) in enumerate(fields):
+            row, col = divmod(index, 3)
+            cell = tk.Frame(editor, bg=BG)
+            cell.grid(row=row, column=col, padx=13, pady=3)
+            tk.Label(cell, text=label, font=("Arial", 7, "bold"),
+                     bg=BG, fg=MUTED).pack()
+            entry = tk.Entry(cell, width=10, justify="center", font=("Arial", 10),
+                             bg=PANEL, fg=TEXT, insertbackground=TEXT, relief="flat")
+            entry.insert(0, str(profile[key]))
+            entry.pack(ipady=3)
+            self.low_profile_entries[key] = entry
+
+        tk.Button(self.container, text="SAVE LOW PROFILE",
+                  font=("Arial", 9, "bold"), bg=GREEN, fg="#10151D",
+                  activebackground=GREEN, relief="flat", bd=0,
+                  command=self.save_low_game_profile).pack(pady=(7, 2), ipadx=16, ipady=5)
+        tk.Label(self.container,
+                 text="LOW defaults are starting values, not mechanically validated.",
+                 font=("Arial", 7), bg=BG, fg=YELLOW).pack(pady=(1, 0))
 
     def _refresh_game_speed_buttons(self, parent):
         for widget in parent.winfo_children():
             widget.destroy()
-
-        for mode, description in (("HIGH", "Original speed"), ("LOW", "50% speed / acceleration")):
+        for mode, description in (("HIGH", "Original"), ("LOW", "Custom profile")):
             selected = self.game_speed == mode
             color = BLUE if selected else PANEL
-            button = tk.Button(
+            tk.Button(
                 parent, text=f"{mode}\n{description}" + ("\n✓ SELECTED" if selected else ""),
-                font=("Arial", 11, "bold"), bg=color, fg="white",
+                font=("Arial", 10, "bold"), bg=color, fg="white",
                 activebackground=BLUE_HOVER, activeforeground="white",
-                relief="flat", bd=0, width=23, height=4,
+                relief="flat", bd=0, width=19, height=3,
                 command=lambda value=mode, frame=parent: self.select_game_speed(value, frame),
-            )
-            button.pack(side="left", padx=10)
+            ).pack(side="left", padx=8)
 
     def select_game_speed(self, mode, parent):
         try:
             save_game_speed(mode)
-        except OSError as error:
+        except (OSError, ValueError) as error:
             messagebox.showerror("ONYX-Pro", f"Could not save game speed:\n{error}")
             return
-
         self.game_speed = mode
-        self.game_speed_status.config(text=f"{mode} saved successfully", fg=GREEN)
+        self.game_speed_status.config(text=f"{mode} selected for the next game", fg=GREEN)
         self._refresh_game_speed_buttons(parent)
+
+    def save_low_game_profile(self):
+        try:
+            values = {key: int(entry.get().strip())
+                      for key, entry in self.low_profile_entries.items()}
+            save_low_profile(values)
+        except (ValueError, KeyError, OSError) as error:
+            messagebox.showerror("ONYX-Pro", f"Invalid LOW profile:\n{error}")
+            return
+        self.game_speed_status.config(text="LOW profile saved on Raspberry Pi", fg=GREEN)
 
     # -----------------------------------------------------
     # COLOR SELECTION

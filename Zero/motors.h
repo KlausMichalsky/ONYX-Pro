@@ -27,6 +27,9 @@ extern float currentElbowAngle;
 // -----------------------------------------------------------------------
 void motorsInit();
 void setGameSpeed(bool lowSpeed);
+void setGameSpeedLow(float j1Speed, float j1Acceleration,
+                     float j2Speed, float j2Acceleration,
+                     float zSpeed, float zAcceleration);
 void motorsEnableXY();
 void motorEnableZ();
 void motorsDisableXY();
