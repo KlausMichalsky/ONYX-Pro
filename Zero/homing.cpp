@@ -73,7 +73,7 @@ void homingStartXY(AccelStepper &motor,
     digitalWrite(LED, LOW);
 
     // Configuración dinámica del motor para homing y referencia temporal al iniciar homing
-    motor.setMaxSpeed(cfg.slowSpeed); // Aquí se utiliza slowSpeed en vez de fastSpeed por seguridad.
+    motor.setMaxSpeed(cfg.fastSpeed); // Se conserva la velocidad máxima normal para no afectar los movimientos del juego.
     motor.setAcceleration(cfg.acceleration);
     motor.setCurrentPosition(0);
 
