@@ -1,5 +1,5 @@
-z_Axis.o: \
- /Users/klausmichalsky/Proyectos\ Mac/ONYX-Pro_Workspace/ONYX-Pro/Zero/build/sketch/z_Axis.cpp \
+Z_Axis.o: \
+ /Users/klausmichalsky/Proyectos\ Mac/ONYX-Pro_Workspace/ONYX-Pro/Zero/build/sketch/Z_Axis.cpp \
  /Users/klausmichalsky/Library/Arduino15/packages/rp2040/hardware/rp2040/6.4.0/cores/rp2040/Arduino.h \
  /Users/klausmichalsky/Library/Arduino15/packages/rp2040/hardware/rp2040/6.4.0/cores/rp2040/stdlib_noniso.h \
  /Users/klausmichalsky/Library/Arduino15/packages/rp2040/hardware/rp2040/6.4.0/cores/rp2040/RP2040Version.h \

@@ -60,6 +60,21 @@ void motorsInit() {
     motor3.setAcceleration(motor3Config.acceleration);
 }
 
+// GAME SPEED: solo afecta movimientos de juego. El homing conserva sus valores originales.
+void setGameSpeed(bool lowSpeed) {
+    const float factor = lowSpeed ? 0.5f : 1.0f;
+
+    motor1.setMaxSpeed(motor1Config.fastSpeed * factor);
+    motor1.setAcceleration(motor1Config.acceleration * factor);
+    motor2.setMaxSpeed(motor2Config.fastSpeed * factor);
+    motor2.setAcceleration(motor2Config.acceleration * factor);
+    motor3.setMaxSpeed(Z_GAME_SPEED * factor);
+    motor3.setAcceleration(Z_GAME_ACCELERATION * factor);
+
+    COMM.print("GAME SPEED OK ");
+    COMM.println(lowSpeed ? "LOW" : "HIGH");
+}
+
 void motorsEnableXY() {
     digitalWrite(motor1Config.enablePin, ENABLE_ACTIVE);
     digitalWrite(motor2Config.enablePin, ENABLE_ACTIVE);

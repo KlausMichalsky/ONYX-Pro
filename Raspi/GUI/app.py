@@ -164,7 +164,7 @@ class OnyxApp:
 
         tk.Label(
             self.container,
-            text="HIGH: original speed (24 V)     LOW: 50% speed and acceleration (tested at 12 V)",
+            text="HIGH: For 24V operation only     LOW: Adapted for 12V operation",
             font=("Arial", 8), bg=BG, fg=MUTED,
         ).pack(pady=(8, 0))
 
