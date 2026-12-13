@@ -101,6 +101,8 @@ Command parseCommand(const String &cmd) {
         return Command::HOME;
     else if (cmd == "HOMING")
         return Command::HOMING;
+    else if (cmd == "HOMING_ABORT")
+        return Command::HOMING_ABORT;
     else if (cmd.startsWith("MOVE"))
         return Command::MOVE;
     else if (cmd == "PICK")
@@ -275,6 +277,18 @@ void processCommand(const String &cmdStr) {
         case Command::HOMING:
             COMM.println("HOMING SEQUENCE STARTED");
             homeAllState = HomeAllState::MOTOR1;
+            break;
+
+        case Command::HOMING_ABORT:
+            // Abort an incomplete homing without assigning a false zero position.
+            stopAllMotors();
+            motorsDisableXY();
+            motorDisableZ();
+            homingInitXY(motor1Homing);
+            homingInitXY(motor2Homing);
+            homingInitZ(motor3Homing);
+            homeAllState = HomeAllState::IDLE;
+            COMM.println("HOMING ABORTED");
             break;
 
         case Command::MOVE: {

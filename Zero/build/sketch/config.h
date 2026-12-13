@@ -143,6 +143,7 @@ enum class Command {
     COMMANDS,
     HOME,
     HOMING,
+    HOMING_ABORT,
     MOVE,
     PICK,
     PLACE,
@@ -199,7 +200,8 @@ enum class HomeAllState {
     MOTOR1,
     MOTOR2,
     MOTOR3,
-    DONE
+    DONE,
+    ERROR
 };
 
 // Máquina de estado para homing de motores individuales

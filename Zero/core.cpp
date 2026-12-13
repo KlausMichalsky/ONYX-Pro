@@ -205,6 +205,19 @@ void coreHomeSingleMotor() {
 
 // HOMING PARA TODOS LOS MOTORES
 // -----------------------------------------------------------------------
+static void failHomeAll(const char *axis) {
+    // Stop every axis and remove driver power before reporting the failure.
+    motor1.stop();
+    motor2.stop();
+    motor3.stop();
+    motorsDisableXY();
+    motorDisableZ();
+
+    homeAllState = HomeAllState::ERROR;
+    COMM.print("HOMING ERROR ");
+    COMM.println(axis);
+}
+
 void coreHomeAll() {
     // Ejecutar homings normalmente
     switch (homeAllState) {
@@ -214,8 +227,11 @@ void coreHomeAll() {
 
             homingStepXY(motor1, motor1Config, motor1Homing, HALL_1);
 
-            if (motor1Homing.state == HomingStateXY::OK)
+            if (motor1Homing.state == HomingStateXY::ERROR) {
+                failHomeAll("J1");
+            } else if (motor1Homing.state == HomingStateXY::OK) {
                 homeAllState = HomeAllState::MOTOR2;
+            }
             break;
 
         case HomeAllState::MOTOR2:
@@ -224,8 +240,11 @@ void coreHomeAll() {
 
             homingStepXY(motor2, motor2Config, motor2Homing, HALL_2);
 
-            if (motor2Homing.state == HomingStateXY::OK)
+            if (motor2Homing.state == HomingStateXY::ERROR) {
+                failHomeAll("J2");
+            } else if (motor2Homing.state == HomingStateXY::OK) {
                 homeAllState = HomeAllState::MOTOR3;
+            }
             break;
 
         case HomeAllState::MOTOR3:
@@ -234,7 +253,9 @@ void coreHomeAll() {
 
             homingStepZ(motor3, motor3Config, motor3Homing, HALL_3);
 
-            if (motor3Homing.state == HomingStateZ::OK) {
+            if (motor3Homing.state == HomingStateZ::ERROR) {
+                failHomeAll("Z");
+            } else if (motor3Homing.state == HomingStateZ::OK) {
                 homeAllState = HomeAllState::DONE;
                 commandSendStatusReport();
 
@@ -258,7 +279,10 @@ void coreHomeAll() {
 
         case HomeAllState::DONE:
             homeAllState = HomeAllState::IDLE;
+            break;
 
+        case HomeAllState::ERROR:
+            // Keep the global motion scheduler blocked until RESET or HOMING_ABORT.
             break;
 
         default:

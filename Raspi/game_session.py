@@ -15,6 +15,7 @@ from robot import (
     initialize_serial,
     initialize_robot,
     do_homing,
+    HomingError,
     reset_capture_board,
     shutdown_robot,
 )
@@ -47,6 +48,7 @@ class GameSession:
         on_home_ready=None,
         on_validation_status=None,
         on_promotion=None,
+        on_homing_failed=None,
     ):
         self.on_status = on_status
         self.on_turn = on_turn
@@ -56,6 +58,7 @@ class GameSession:
         self.on_home_ready = on_home_ready
         self.on_validation_status = on_validation_status
         self.on_promotion = on_promotion
+        self.on_homing_failed = on_homing_failed
 
         self._thread = None
         self._lock = Lock()
@@ -177,6 +180,7 @@ class GameSession:
 
     def _run(self, player_color):
         hardware_started = False
+        homing_failure = None
 
         try:
             # 1. Comunicación USB y calibración persistente.
@@ -249,6 +253,13 @@ class GameSession:
             else:
                 self._notify(self.on_status, "SAFE POWER ACTION REQUESTED")
 
+        except HomingError as error:
+            traceback.print_exc()
+            homing_failure = {
+                "axis": error.axis,
+                "message": str(error),
+            }
+
         except sensors.ShutdownRequested:
             self._notify(self.on_status, "SHUTDOWN REQUESTED")
             self._notify(
@@ -279,6 +290,10 @@ class GameSession:
 
             if self._home_requested:
                 self._notify(self.on_home_ready)
+
+            # The GUI is notified only after serial and motor cleanup has finished.
+            if homing_failure is not None:
+                self._notify(self.on_homing_failed, homing_failure)
 
     @staticmethod
     def _safe_shutdown():

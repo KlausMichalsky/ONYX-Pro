@@ -63,6 +63,9 @@ class OnyxApp:
                 ("validation_status", value)
             ),
             on_promotion=lambda value: self.session_events.put(("promotion", value)),
+            on_homing_failed=lambda value: self.session_events.put(
+                ("homing_failed", value)
+            ),
         )
 
         # Main screen container
@@ -328,6 +331,9 @@ class OnyxApp:
 
                 elif event == "promotion":
                     self.show_promotion_screen(value)
+
+                elif event == "homing_failed":
+                    self.show_homing_failed_screen(value)
 
         except queue.Empty:
             pass
@@ -750,6 +756,76 @@ class OnyxApp:
         )
 
         self.set_status("ERROR", "CHECK SYSTEM")
+
+    def show_homing_failed_screen(self, failure):
+        """Display a dedicated homing fault after the worker has secured hardware."""
+        axis = str(failure.get("axis", "UNKNOWN")).upper()
+        if axis not in ("J1", "J2", "Z"):
+            axis = "UNKNOWN"
+
+        self.clear_screen()
+        self.current_screen = "homing_failed"
+        self.create_header("HOMING FAILED", self.return_home_after_homing_failure)
+
+        tk.Label(
+            self.container,
+            text="⚠",
+            font=("Arial", 42, "bold"),
+            bg=BG,
+            fg=RED,
+        ).pack(pady=(8, 2))
+
+        tk.Label(
+            self.container,
+            text="ROBOT INITIALIZATION FAILED",
+            font=("Arial", 17, "bold"),
+            bg=BG,
+            fg=TEXT,
+        ).pack(pady=(0, 5))
+
+        axis_text = (
+            f"{axis} AXIS HOMING FAILED"
+            if axis != "UNKNOWN"
+            else "HOMING SEQUENCE FAILED"
+        )
+        tk.Label(
+            self.container,
+            text=axis_text,
+            font=("Arial", 11, "bold"),
+            bg=BG,
+            fg=RED,
+        ).pack(pady=(0, 8))
+
+        tk.Label(
+            self.container,
+            text=(
+                "Robot initialization was unsuccessful. Please check that all motors, "
+                "motor drivers and electrical connections are properly connected and "
+                "functioning.\n\nPlease correct the issue and try again."
+            ),
+            font=("Arial", 10),
+            bg=BG,
+            fg=MUTED,
+            wraplength=680,
+            justify="center",
+        ).pack(padx=42, pady=(0, 12))
+
+        self.create_action_button(
+            self.container,
+            "RETURN TO HOME",
+            self.return_home_after_homing_failure,
+            PANEL_LIGHT,
+        )
+        self.set_status("ERROR", "HOMING FAILED - CHECK MOTORS AND CONNECTIONS")
+
+    def return_home_after_homing_failure(self):
+        """Return HOME only after the GameSession worker has fully exited."""
+        if self.game_session.is_running():
+            self.root.after(100, self.return_home_after_homing_failure)
+            return
+
+        self.show_home()
+        self.set_status("IDLE", "ROBOT NOT INITIALIZED")
 
     # -----------------------------------------------------
     # GENERIC PAGE

@@ -35,6 +35,15 @@ CALIBRATION_FILE = Path(__file__).resolve().parent / "calibration.json"
 Z_STEPS_MIN = 3000
 Z_STEPS_MAX = 3600
 Z_STEPS_DEFAULT = 3300
+HOMING_TIMEOUT = 50.0  # 15 s J1 + 15 s J2 + 12 s Z, with communication margin
+
+
+class HomingError(RuntimeError):
+    """Raised when the RP2040 reports or fails to complete the homing sequence."""
+
+    def __init__(self, axis, message):
+        self.axis = axis
+        super().__init__(message)
 
 
 def load_calibration():
@@ -318,17 +327,45 @@ def wait_done():
 
 
 def do_homing():
+    """Run homing and fail explicitly instead of waiting forever for DONE."""
+    if ser is None or not ser.is_open:
+        raise HomingError("UNKNOWN", "Serial connection is not available for homing.")
 
     print("🤖 Enviando HOMING...")
     ser.write(b"HOMING\n")
+    ser.flush()
+    deadline = time.monotonic() + HOMING_TIMEOUT
 
-    while True:
-
+    while time.monotonic() < deadline:
         line = read_robot_line()
+        if not line:
+            continue
 
-        if line and "DONE" in line:
+        if line == "DONE":
             print("✅ HOMING COMPLETO")
-            break
+            return True
+
+        if line.startswith("HOMING ERROR "):
+            axis = line.rsplit(" ", 1)[-1].strip().upper()
+            if axis not in ("J1", "J2", "Z"):
+                axis = "UNKNOWN"
+            raise HomingError(axis, f"{axis} AXIS HOMING FAILED")
+
+        if line.startswith("ERROR"):
+            raise HomingError("UNKNOWN", f"RP2040 reported a homing error: {line}")
+
+    # The RP2040 may still be running a homing state. Explicitly abort it before
+    # the session cleanup closes the serial port. This does not assign a new zero.
+    try:
+        send_to_robot("HOMING_ABORT")
+        ser.flush()
+    except Exception as error:
+        print(f"⚠️ Could not send HOMING_ABORT: {error}")
+
+    raise HomingError(
+        "UNKNOWN",
+        f"The RP2040 did not complete homing within {HOMING_TIMEOUT:.0f} seconds.",
+    )
 
 
 # =========================
