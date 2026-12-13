@@ -46,6 +46,7 @@ class GameSession:
         on_power_ready=None,
         on_home_ready=None,
         on_validation_status=None,
+        on_promotion=None,
     ):
         self.on_status = on_status
         self.on_turn = on_turn
@@ -54,11 +55,14 @@ class GameSession:
         self.on_power_ready = on_power_ready
         self.on_home_ready = on_home_ready
         self.on_validation_status = on_validation_status
+        self.on_promotion = on_promotion
 
         self._thread = None
         self._lock = Lock()
         self._stop_event = Event()
         self._board_confirmation_event = Event()
+        self._promotion_event = Event()
+        self._promotion_result = None
         self._power_action = None
         self._home_requested = False
 
@@ -90,6 +94,8 @@ class GameSession:
 
             self._stop_event.clear()
             self._board_confirmation_event.clear()
+            self._promotion_event.clear()
+            self._promotion_result = None
             self._power_action = None
             self._home_requested = False
             self._thread = Thread(
@@ -138,6 +144,32 @@ class GameSession:
         if not self.is_running() or self.stop_requested():
             return False
         self._board_confirmation_event.set()
+        return True
+
+    def request_promotion(self, promotion_info):
+        """Pause the game worker until the GUI confirms the physical promotion."""
+        if self.stop_requested():
+            self._check_stop_request()
+
+        self._promotion_result = None
+        self._promotion_event.clear()
+        self._notify(self.on_promotion, promotion_info)
+
+        while not self._promotion_event.wait(timeout=0.1):
+            self._check_stop_request()
+
+        self._check_stop_request()
+        return self._promotion_result
+
+    def confirm_promotion(self, promotion_suffix):
+        """Resume the worker after the player replaces the pawn and confirms."""
+        if promotion_suffix not in ("q", "r", "b", "n"):
+            return False
+        if not self.is_running() or self.stop_requested():
+            return False
+
+        self._promotion_result = promotion_suffix
+        self._promotion_event.set()
         return True
 
     def _check_stop_request(self):
@@ -203,6 +235,7 @@ class GameSession:
                 change_history,
                 turn_callback=lambda turn: self._notify(self.on_turn, turn),
                 stop_requested_callback=self.stop_requested,
+                promotion_callback=self.request_promotion,
             )
 
             if is_game_over(board):

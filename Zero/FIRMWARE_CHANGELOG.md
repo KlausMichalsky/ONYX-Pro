@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 ### Changed
+- Changed shoulder (J1) and elbow (J2) homing search movements to use `slowSpeed` for safer Hall sensor detection.
+- Kept the normal `fastSpeed` maximum-speed configuration after starting XY homing, so gameplay movement speeds remain unchanged.
+- Left Z-axis homing behavior unchanged.
 
 ### Fixed
 

@@ -18,6 +18,7 @@ from stockfish import get_best_move
 
 from game import (
     process_human_move,
+    create_move,
     push_move,
     mirror_move,
     prepare_robot_move,
@@ -39,6 +40,7 @@ def run_human_turn(
     mirror_coordinates,
     maintenance_callback=None,
     stop_requested_callback=None,
+    promotion_callback=None,
 ):
     """Gestiona el turno humano y devuelve el estado confirmado."""
 
@@ -75,6 +77,26 @@ def run_human_turn(
             print("Corregí las piezas y volvé a pulsar.")
             continue
 
+        # Si el peón llegó a la última fila, los sensores no pueden saber
+        # qué pieza eligió el jugador. La GUI solicita la elección y espera
+        # a que el jugador sustituya físicamente el peón y confirme.
+        if human_move is None:
+            if promotion_callback is None:
+                raise RuntimeError("Human pawn promotion requires GUI confirmation.")
+
+            promotion_suffix = promotion_callback({
+                "side": "HUMAN",
+                "from": logical_move[:2],
+                "to": logical_move[2:4],
+            })
+            if promotion_suffix not in ("q", "r", "b", "n"):
+                raise RuntimeError("Invalid human promotion selection.")
+
+            logical_move = logical_move + promotion_suffix
+            human_move = create_move(logical_move)
+            if human_move not in board.legal_moves:
+                raise ValueError("Selected promotion is not a legal move.")
+
         # Mostrar las coordenadas físicas y lógicas.
         physical_move = (
             mirror_move(logical_move)
@@ -98,7 +120,13 @@ def run_human_turn(
 # TURNO ROBOT
 # =========================
 
-def run_robot_turn(board, mirror_coordinates, change_history, stop_requested_callback=None):
+def run_robot_turn(
+    board,
+    mirror_coordinates,
+    change_history,
+    stop_requested_callback=None,
+    promotion_callback=None,
+):
     """Ejecuta la jugada del robot y sincroniza los sensores."""
 
     # Limpiar mensajes pendientes del puerto serie.
@@ -137,6 +165,30 @@ def run_robot_turn(board, mirror_coordinates, change_history, stop_requested_cal
     # Actualizar el tablero lógico.
     push_move(board, move)
 
+    # Stockfish ya ha elegido la pieza de promoción (incluido el sufijo UCI).
+    # Tras mover el peón, ONYX espera a que el humano sustituya físicamente
+    # la pieza y confirme en la pantalla antes de continuar.
+    if move.promotion is not None:
+        if promotion_callback is None:
+            raise RuntimeError("ONYX pawn promotion requires GUI confirmation.")
+
+        promotion_names = {
+            5: "Queen",
+            4: "Rook",
+            3: "Bishop",
+            2: "Knight",
+        }
+        promotion_suffix = move.uci()[-1]
+        confirmed_suffix = promotion_callback({
+            "side": "ONYX",
+            "piece": promotion_names[move.promotion],
+            "suffix": promotion_suffix,
+            "from": move.uci()[:2],
+            "to": move.uci()[2:4],
+        })
+        if confirmed_suffix != promotion_suffix:
+            raise RuntimeError("The confirmed promotion does not match Stockfish's move.")
+
     # Sincronizar los sensores con la posición esperada.
     confirmed_state = sensors.read_stable_sensor_state()
 
@@ -167,6 +219,7 @@ def run_game_loop(
     maintenance_mode=False,
     turn_callback=None,
     stop_requested_callback=None,
+    promotion_callback=None,
 ):
     """Coordina los turnos hasta que termina la partida."""
     maintenance_console = (
@@ -191,6 +244,7 @@ def run_game_loop(
                     maintenance_console.poll if maintenance_console else None
                 ),
                 stop_requested_callback=stop_requested_callback,
+                promotion_callback=promotion_callback,
             )
 
             human_turn = False
@@ -201,6 +255,7 @@ def run_game_loop(
                 mirror_coordinates,
                 change_history,
                 stop_requested_callback=stop_requested_callback,
+                promotion_callback=promotion_callback,
             )
 
             human_turn = True

@@ -62,6 +62,7 @@ class OnyxApp:
             on_validation_status=lambda value: self.session_events.put(
                 ("validation_status", value)
             ),
+            on_promotion=lambda value: self.session_events.put(("promotion", value)),
         )
 
         # Main screen container
@@ -325,6 +326,9 @@ class OnyxApp:
                 elif event == "validation_status":
                     self.handle_validation_status(value)
 
+                elif event == "promotion":
+                    self.show_promotion_screen(value)
+
         except queue.Empty:
             pass
 
@@ -524,6 +528,146 @@ class OnyxApp:
         ).pack()
 
         self.set_status("READY", "GAME IN PROGRESS")
+
+    def show_promotion_screen(self, promotion_info):
+        """Show the promotion workflow on Tkinter's main thread."""
+        self.clear_screen()
+        self.current_screen = "promotion"
+        self.promotion_info = promotion_info
+        self.selected_promotion_suffix = None
+
+        self.create_header("PAWN PROMOTION", lambda: None)
+
+        tk.Label(
+            self.container,
+            text="♟  →  ♕",
+            font=("Arial", 38, "bold"),
+            bg=BG,
+            fg=YELLOW,
+        ).pack(pady=(12, 4))
+
+        side = promotion_info.get("side")
+        piece_names = {
+            "q": "Queen",
+            "r": "Rook",
+            "b": "Bishop",
+            "n": "Knight",
+        }
+
+        if side == "ONYX":
+            suffix = promotion_info["suffix"]
+            piece_name = promotion_info["piece"]
+            tk.Label(
+                self.container,
+                text=f"ONYX has promoted its pawn to a {piece_name}!",
+                font=("Arial", 15, "bold"),
+                bg=BG,
+                fg=TEXT,
+            ).pack(pady=(4, 8))
+
+            instruction = (
+                f"Please replace the pawn with a {piece_name} "
+                "to continue the game."
+            )
+            self.promotion_instruction = tk.Label(
+                self.container,
+                text=instruction,
+                font=("Arial", 12),
+                bg=BG,
+                fg=MUTED,
+                wraplength=700,
+                justify="center",
+            )
+            self.promotion_instruction.pack(pady=(0, 12))
+            self.selected_promotion_suffix = suffix
+            self._create_promotion_confirm_button()
+        else:
+            tk.Label(
+                self.container,
+                text="Choose the piece for your promotion.",
+                font=("Arial", 14, "bold"),
+                bg=BG,
+                fg=TEXT,
+            ).pack(pady=(4, 10))
+
+            options = tk.Frame(self.container, bg=BG)
+            options.pack(pady=(0, 8))
+
+            for suffix, name in piece_names.items():
+                tk.Button(
+                    options,
+                    text=name.upper(),
+                    font=("Arial", 10, "bold"),
+                    bg=PANEL_LIGHT,
+                    fg=TEXT,
+                    activebackground=BLUE_HOVER,
+                    activeforeground="white",
+                    relief="flat",
+                    bd=0,
+                    cursor="hand2",
+                    command=lambda choice=suffix: self.select_human_promotion(choice),
+                ).pack(side="left", padx=6, ipadx=12, ipady=9)
+
+            self.promotion_instruction = tk.Label(
+                self.container,
+                text="Select a piece to continue.",
+                font=("Arial", 10),
+                bg=BG,
+                fg=MUTED,
+            )
+            self.promotion_instruction.pack(pady=(2, 8))
+            self._create_promotion_confirm_button()
+            self.promotion_confirm_button.configure(state="disabled")
+
+        self.set_status("WARNING", "PAWN PROMOTION - ACTION REQUIRED")
+
+    def _create_promotion_confirm_button(self):
+        self.promotion_confirm_button = tk.Button(
+            self.container,
+            text="PIECE REPLACED · CONTINUE",
+            font=("Arial", 11, "bold"),
+            bg=GREEN,
+            fg="#10151D",
+            activebackground="#52D99D",
+            activeforeground="#10151D",
+            relief="flat",
+            bd=0,
+            cursor="hand2",
+            command=self.confirm_promotion,
+        )
+        self.promotion_confirm_button.pack(pady=(4, 8), ipadx=24, ipady=10)
+
+    def select_human_promotion(self, suffix):
+        if self.current_screen != "promotion":
+            return
+
+        names = {"q": "Queen", "r": "Rook", "b": "Bishop", "n": "Knight"}
+        self.selected_promotion_suffix = suffix
+        piece_name = names[suffix]
+        self.promotion_instruction.configure(
+            text=(
+                f"Please replace the pawn with a {piece_name}, "
+                "then confirm to continue the game."
+            ),
+            fg=TEXT,
+        )
+        self.promotion_confirm_button.configure(state="normal")
+
+    def confirm_promotion(self):
+        suffix = self.selected_promotion_suffix
+        if suffix not in ("q", "r", "b", "n"):
+            return
+
+        self.promotion_confirm_button.configure(
+            state="disabled",
+            text="CONFIRMING...",
+        )
+
+        if not self.game_session.confirm_promotion(suffix):
+            self.promotion_confirm_button.configure(
+                state="normal",
+                text="PIECE REPLACED · CONTINUE",
+            )
 
     def show_finished_screen(self, result):
 

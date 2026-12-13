@@ -232,6 +232,15 @@ def detect_human_move(
         )
 
     if len(candidates) > 1:
+        # Los sensores solo detectan ocupación. Las cuatro promociones
+        # posibles dejan exactamente la misma huella física en el tablero.
+        # Si todas las candidatas comparten origen/destino y son promociones,
+        # devolvemos la jugada base para que la GUI pregunte la pieza elegida.
+        routes = {candidate[:4] for candidate in candidates}
+        promotion_candidates = all(len(candidate) == 5 for candidate in candidates)
+        if len(routes) == 1 and promotion_candidates:
+            return candidates[0][:4]
+
         raise ValueError(
             "Jugada ambigua. Candidatas: " + ", ".join(candidates)
         )
@@ -256,6 +265,27 @@ def process_human_move(
         mirror_coordinates,
     )
 
+    # Una promoción humana se identifica por origen/destino, pero no por
+    # tipo de pieza: los sensores Hall solo miden ocupación de casillas.
+    # En ese caso el controlador solicitará la pieza mediante la GUI.
+    if len(logical_move) == 4:
+        from_square = chess.parse_square(logical_move[:2])
+        to_square = chess.parse_square(logical_move[2:4])
+        moving_piece = board.piece_at(from_square)
+        if (
+            moving_piece is not None
+            and moving_piece.piece_type == chess.PAWN
+            and chess.square_rank(to_square) in (0, 7)
+        ):
+            promotion_options = [
+                move for move in board.legal_moves
+                if move.from_square == from_square
+                and move.to_square == to_square
+                and move.promotion is not None
+            ]
+            if promotion_options:
+                return logical_move, None
+
     human_move = validate_human_move(board, logical_move)
 
     if human_move is None:
@@ -274,6 +304,11 @@ def prepare_robot_move(board, stockfish_move, mirror_coordinates=False):
         if mirror_coordinates
         else stockfish_move
     )
+
+    # El sufijo UCI (q/r/b/n) pertenece al tablero lógico. El RP2040 solo
+    # necesita las cuatro coordenadas físicas para transportar el peón.
+    if move.promotion is not None:
+        robot_move = robot_move[:4]
 
     capture_square = None
     from_square = None
