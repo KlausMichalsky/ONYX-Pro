@@ -73,7 +73,7 @@ void homingStartXY(AccelStepper &motor,
     digitalWrite(LED, LOW);
 
     // Configuración dinámica del motor para homing y referencia temporal al iniciar homing
-    motor.setMaxSpeed(cfg.fastSpeed);
+    motor.setMaxSpeed(cfg.slowSpeed); // Aquí se utiliza slowSpeed en vez de fastSpeed por seguridad.
     motor.setAcceleration(cfg.acceleration);
     motor.setCurrentPosition(0);
 
@@ -150,7 +150,7 @@ void homingStepXY(AccelStepper &motor,
         case HomingStateXY::SEARCH_FAST_CW:
             // Mover rápido en sentido horario hasta detectar imán
             // o hasta alcanzar límite de 90° (cfg.steps90Deg)
-            motor.setSpeed(CW * cfg.fastSpeed);
+            motor.setSpeed(CW * cfg.slowSpeed); // Aquí se utiliza slowSpeed en vez de fastSpeed por seguridad.
             motor.runSpeed();
             if (imanPresente)
                 st.state = HomingStateXY::FIND_FIRST_EDGE_CW; // imán detectado → buscar primer flanco
@@ -161,7 +161,7 @@ void homingStepXY(AccelStepper &motor,
         case HomingStateXY::SEARCH_FAST_CCW:
             // Mover rápido en sentido antihorario hasta detectar imán
             // o hasta límite de -90° (cfg.steps90Deg)
-            motor.setSpeed(CCW * cfg.fastSpeed);
+            motor.setSpeed(CCW * cfg.slowSpeed); // Aquí se utiliza slowSpeed en vez de fastSpeed por seguridad.
             motor.runSpeed();
             if (imanPresente)
                 st.state = HomingStateXY::FIND_FIRST_EDGE_CCW; // imán detectado → buscar primer flanco

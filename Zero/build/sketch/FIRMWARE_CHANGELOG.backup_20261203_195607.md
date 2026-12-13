@@ -1,4 +1,4 @@
-#line 1 "/Users/klausmichalsky/Proyectos Mac/ONYX-Pro_Workspace/ONYX-Pro/Zero/CHANGELOG.md"
+#line 1 "/Users/klausmichalsky/Proyectos Mac/ONYX-Pro_Workspace/ONYX-Pro/Zero/FIRMWARE_CHANGELOG.backup_20261203_195607.md"
 # Firmware Changelog
 
 All notable changes to the ONYX-Pro RP2040 firmware are documented in this file.
@@ -8,8 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Added XY motor control commands (`XYOFF` and `XYON`).
 
 ### Changed
+- Changed the User Button GPIO assignment from GPIO26 to GPIO17.
 
 ### Fixed
 
