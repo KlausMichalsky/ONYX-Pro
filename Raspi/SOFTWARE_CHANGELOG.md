@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Added complete pawn-promotion handling for both human and ONYX moves.
+- Added a GUI promotion chooser when a human promotes a pawn, allowing selection of Queen, Rook, Bishop or Knight.
+- Added a promotion confirmation screen when ONYX promotes, displaying the selected piece and waiting for the human to replace the physical pawn before continuing.
+- Added thread-safe promotion handling between the game worker thread and the Tkinter GUI.
 
 ### Changed
 
