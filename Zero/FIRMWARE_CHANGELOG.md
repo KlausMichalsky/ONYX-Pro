@@ -7,13 +7,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Added explicit homing-failure reporting for the J1, J2 and Z axes through the serial interface.
+- Added a homing abort response so the Raspberry Pi can distinguish a failed homing sequence from a successful one.
 
 ### Changed
+- Updated the homing state machine to stop the sequence when an axis reports a homing error, instead of waiting indefinitely for the next successful state.
+- Stop the affected motor driver when a homing failure is detected, preventing the firmware from continuing the initialization sequence.
 - Changed shoulder (J1) and elbow (J2) homing search movements to use `slowSpeed` for safer Hall sensor detection.
 - Kept the normal `fastSpeed` maximum-speed configuration after starting XY homing, so gameplay movement speeds remain unchanged.
-- Left Z-axis homing behavior unchanged.
+- Left Z-axis homing movement behavior unchanged.
 
 ### Fixed
+- Fixed the condition where a failed homing operation could leave the firmware waiting indefinitely and never report completion or failure to the Raspberry Pi.
 
 ### Removed
 

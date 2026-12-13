@@ -11,10 +11,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Added a GUI promotion chooser when a human promotes a pawn, allowing selection of Queen, Rook, Bishop or Knight.
 - Added a promotion confirmation screen when ONYX promotes, displaying the selected piece and waiting for the human to replace the physical pawn before continuing.
 - Added thread-safe promotion handling between the game worker thread and the Tkinter GUI.
+- Added a dedicated `HOMING FAILED` error screen with axis-specific diagnostics for J1, J2 and Z.
+- Added a `RETURN TO HOME` action so the user can leave the homing error screen and return to HOME without restarting the Raspberry Pi.
 
 ### Changed
+- Updated the robot initialization workflow to recognize explicit homing-failure responses from the RP2040.
+- Updated homing response handling so a failed or unanswered homing operation cannot be mistaken for successful initialization.
 
 ### Fixed
+- Fixed the Raspberry Pi software waiting indefinitely when the firmware failed to complete homing.
+- Fixed the game startup flow so gameplay does not continue after a homing failure.
+- Ensured homing errors are propagated from the robot-control layer to the game session and GUI, allowing the initialization worker to finish and the error screen to be displayed.
 
 ### Removed
 
