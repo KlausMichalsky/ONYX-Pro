@@ -181,7 +181,7 @@ class OnyxApp:
 
             button = tk.Button(
                 option,
-                text=mode + ("\\n✓ SELECTED" if selected else ""),
+                text=mode + ("\n✓ SELECTED" if selected else ""),
                 font=("Arial", 11, "bold"), bg=color, fg="white",
                 activebackground=BLUE_HOVER, activeforeground="white",
                 relief="flat", bd=0, width=20, height=3,
