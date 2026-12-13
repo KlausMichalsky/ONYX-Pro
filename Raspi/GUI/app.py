@@ -162,27 +162,43 @@ class OnyxApp:
 
         self._refresh_game_speed_buttons(choices)
 
-        tk.Label(
-            self.container,
-            text="HIGH: For 24V operation only     LOW: Adapted for 12V operation",
-            font=("Arial", 8), bg=BG, fg=MUTED,
-        ).pack(pady=(8, 0))
 
     def _refresh_game_speed_buttons(self, parent):
         for widget in parent.winfo_children():
             widget.destroy()
 
-        for mode, description in (("HIGH", "Original speed"), ("LOW", "50% speed / acceleration")):
+        descriptions = {
+            "HIGH": "For 24V operation only",
+            "LOW": "Adapted for 12V operation",
+        }
+
+        for mode in ("HIGH", "LOW"):
             selected = self.game_speed == mode
             color = BLUE if selected else PANEL
+
+            option = tk.Frame(parent, bg=BG)
+            option.pack(side="left", padx=18)
+
             button = tk.Button(
-                parent, text=f"{mode}\n{description}" + ("\n✓ SELECTED" if selected else ""),
+                option,
+                text=mode + ("\\n✓ SELECTED" if selected else ""),
                 font=("Arial", 11, "bold"), bg=color, fg="white",
                 activebackground=BLUE_HOVER, activeforeground="white",
-                relief="flat", bd=0, width=23, height=4,
+                relief="flat", bd=0, width=20, height=3,
                 command=lambda value=mode, frame=parent: self.select_game_speed(value, frame),
             )
-            button.pack(side="left", padx=10)
+            button.pack()
+
+            tk.Label(
+                option,
+                text=descriptions[mode],
+                font=("Arial", 8),
+                bg=BG,
+                fg=MUTED,
+                anchor="center",
+                justify="center",
+                wraplength=175,
+            ).pack(pady=(7, 0))
 
     def select_game_speed(self, mode, parent):
         try:
