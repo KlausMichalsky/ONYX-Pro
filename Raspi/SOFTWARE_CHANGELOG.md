@@ -7,14 +7,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+
+### Changed
+
+### Fixed
+
+### Removed
+
+### Security
+
+---
+
+## [2.0.2] - 2026-12-13
+
+### Added
 - Added complete pawn-promotion handling for both human and ONYX moves.
 - Added a GUI promotion chooser when a human promotes a pawn, allowing selection of Queen, Rook, Bishop or Knight.
 - Added a promotion confirmation screen when ONYX promotes, displaying the selected piece and waiting for the human to replace the physical pawn before continuing.
 - Added thread-safe promotion handling between the game worker thread and the Tkinter GUI.
+- Added a HIGH/LOW Game Speed selector in Settings.
+- Added persistent Game Speed selection on the Raspberry Pi, with HIGH selected by default when no saved setting exists.
+- Added confirmation handling for the selected Game Speed mode from the RP2040 before gameplay continues.
 - Added a dedicated `HOMING FAILED` error screen with axis-specific diagnostics for J1, J2 and Z.
 - Added a `RETURN TO HOME` action so the user can leave the homing error screen and return to HOME without restarting the Raspberry Pi.
 
 ### Changed
+- Kept HIGH as the original full-speed game configuration for 24 V operation.
+- Added LOW game-speed settings using 50% of the HIGH maximum speed and acceleration values, intended for 12 V operation.
+- Applied the selected Game Speed mode after homing completes, leaving the homing procedure unchanged.
+- Updated the Settings layout so the 24 V and 12 V operating notes appear centered beneath their respective Game Speed buttons.
 - Updated the robot initialization workflow to recognize explicit homing-failure responses from the RP2040.
 - Updated homing response handling so a failed or unanswered homing operation cannot be mistaken for successful initialization.
 
@@ -23,10 +44,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Fixed the game startup flow so gameplay does not continue after a homing failure.
 - Ensured homing errors are propagated from the robot-control layer to the game session and GUI, allowing the initialization worker to finish and the error screen to be displayed.
 
-### Removed
-
 ### Security
-
 ---
 
 ## [2.0.1] - 2026-12-06
